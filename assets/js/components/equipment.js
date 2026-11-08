@@ -1,5 +1,6 @@
 import { showInAppConfirm } from '../ui/inAppMessages.js?v=1.2.4';
 import { moduleTitle } from '../data/schema.js?v=1.2.4';
+import { recordRacketSwitch, recordShoeStatusChange, forgetUsage } from '../data/equipmentUsage.js?v=1.2.4';
 
 const RACKET_STATUSES = {
   active: 'In uso',
@@ -96,7 +97,7 @@ function renderCurrentSetup(equipment) {
   return `
     <section class="equipment-kpis" aria-label="Riepilogo equipment">
       <div class="equipment-kpi"><span>Telai</span><strong>${equipment.rackets.filter(r => r.status !== 'retired').length}</strong></div>
-      <div class="equipment-kpi"><span>In uso</span><strong>${equipment.rackets.filter(r => r.status === 'active').length}</strong></div>
+      <div class="equipment-kpi"><span>In uso</span><strong>${equipment.rackets.some(r => r.id === equipment.primaryRacketId) ? 1 : 0}</strong></div>
       <div class="equipment-kpi"><span>Incordature registrate</span><strong>${equipment.stringJobs.length}</strong></div>
       <div class="equipment-kpi"><span>Scarpe attive</span><strong>${equipment.shoes.filter(s => ['active','rotation'].includes(s.status)).length}</strong></div>
     </section>
@@ -453,7 +454,12 @@ function bindRacketActions(main, store) {
   }));
 
   main.querySelectorAll('[data-set-primary-racket]').forEach(button => button.addEventListener('click', () => {
-    store.update(state => { ensureEquipment(state); state.equipment.primaryRacketId = button.dataset.setPrimaryRacket; });
+    store.update(state => {
+      ensureEquipment(state);
+      const previousPrimary = state.equipment.primaryRacketId;
+      state.equipment.primaryRacketId = button.dataset.setPrimaryRacket;
+      recordRacketSwitch(state.equipment, previousPrimary);
+    });
     rerender(main, store);
   }));
 
@@ -472,10 +478,12 @@ function bindRacketActions(main, store) {
     };
     store.update(state => {
       ensureEquipment(state);
+      const previousPrimary = state.equipment.primaryRacketId;
       const index = state.equipment.rackets.findIndex(r => r.id === id);
       if (index >= 0) state.equipment.rackets[index] = record; else state.equipment.rackets.push(record);
       if (form.elements.makePrimary.checked || !state.equipment.primaryRacketId) state.equipment.primaryRacketId = id;
       if (record.status === 'retired' && state.equipment.primaryRacketId === id) state.equipment.primaryRacketId = '';
+      recordRacketSwitch(state.equipment, previousPrimary);
     });
     dialog.close();
     rerender(main, store);
@@ -491,6 +499,7 @@ function bindRacketActions(main, store) {
       state.equipment.rackets = state.equipment.rackets.filter(r => r.id !== id);
       state.equipment.stringJobs = state.equipment.stringJobs.filter(j => j.racketId !== id);
       if (state.equipment.primaryRacketId === id) state.equipment.primaryRacketId = '';
+      forgetUsage(state.equipment, id);
     });
     dialog.close();
     rerender(main, store);
@@ -615,7 +624,12 @@ function bindShoeActions(main, store) {
     store.update(state => {
       ensureEquipment(state);
       const index = state.equipment.shoes.findIndex(s => s.id === id);
-      if (index >= 0) state.equipment.shoes[index] = record; else state.equipment.shoes.push(record);
+      if (index >= 0) {
+        recordShoeStatusChange(state.equipment, id, state.equipment.shoes[index].status === 'active', record.status === 'active');
+        state.equipment.shoes[index] = record;
+      } else {
+        state.equipment.shoes.push(record);
+      }
       if (form.elements.makePrimary.checked || !state.equipment.primaryShoeId) state.equipment.primaryShoeId = id;
       if (record.status === 'retired' && state.equipment.primaryShoeId === id) state.equipment.primaryShoeId = '';
     });
@@ -632,6 +646,7 @@ function bindShoeActions(main, store) {
       ensureEquipment(state);
       state.equipment.shoes = state.equipment.shoes.filter(s => s.id !== id);
       if (state.equipment.primaryShoeId === id) state.equipment.primaryShoeId = '';
+      forgetUsage(state.equipment, id);
     });
     dialog.close();
     rerender(main, store);

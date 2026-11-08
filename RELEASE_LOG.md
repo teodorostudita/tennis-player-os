@@ -1,5 +1,14 @@
 # Tennis Player OS — Release Log
 
+## v1.3.17 — Equipment: periodi di uso per corde e scarpe
+- Segnalazione: le ore corde crescevano anche sui telai non in uso. `enhanceRacketCards` sommava tutto il Tennis dalla data di montaggio per ogni telaio con corda `installed`; le scarpe avevano lo stesso difetto per gli stati diversi da `active`.
+- Nuovo `assets/js/data/equipmentUsage.js`, senza dipendenze dal DOM, e nuovo campo `equipment.usagePeriods` (`[{ itemId, from, to }]`, orari locali `YYYY-MM-DDTHH:mm`) nel payload JSON del modulo: nessuna migration.
+- I periodi si scrivono solo su azione dell'utente: cambio del telaio in uso (pulsante o form, anche con «Dismessa») e cambio di stato delle scarpe. Mai durante il disegno della pagina. L'eliminazione di un oggetto rimuove i suoi periodi.
+- `equipmentStringUsageUI.js` e `parentHome.js` contano solo i minuti di ogni evento che cadono dentro i periodi, anche per i cambi a metà allenamento.
+- Dati esistenti: il telaio e le scarpe in uso continuano a contare dalla data di montaggio o di primo uso finché non cambiano. I telai non in uso senza periodi partono da 0 h; le scarpe non in uso senza periodi mostrano «—», perché le ore reali non sono note.
+- KPI «In uso»: conta il solo telaio principale, non più gli stati `active` salvati.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.16 — Cestino lato server per Calendar e moduli
 - Dopo l'incidente del 25/10 (v1.3.15) e senza backup accessibili sul piano Free: migration `20261030162454_data_trash.sql`, nuova e non distruttiva.
 - Tabella `public.data_trash` (`table_name`, `operation`, `athlete_id`, `row_data` jsonb, `changed_by`, `changed_at`). RLS attiva senza policy e nessun privilegio per `anon` e `authenticated`: la leggono solo il service role e l'SQL della dashboard.

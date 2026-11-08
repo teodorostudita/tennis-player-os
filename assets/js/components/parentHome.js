@@ -1,6 +1,7 @@
 import { canReadModule, canWriteModule } from '../cloud/access.js?v=1.2.4';
 import { getCurrentUserDisplayName } from '../cloud/accountAccess.js?v=1.2.4';
 import { showInAppConfirm } from '../ui/inAppMessages.js?v=1.2.4';
+import { usageIntervals, minutesWithinIntervals } from '../data/equipmentUsage.js?v=1.2.4';
 
 const CATEGORY_LABELS = {
   tennis: 'Tennis',
@@ -217,7 +218,7 @@ function activeTournament(planner, today) {
   }) || null;
 }
 
-function completedEventMinutes(event, now = new Date()) {
+function completedEventMinutes(event, now = new Date(), intervals = null) {
   if (event?.attendanceStatus === 'missed') return 0;
   const start = timeToMinutes(event?.startTime);
   const end = timeToMinutes(event?.endTime);
@@ -226,19 +227,23 @@ function completedEventMinutes(event, now = new Date()) {
   const today = localDateKey(now);
   const eventDate = String(event?.date || '');
   if (!eventDate || eventDate > today) return 0;
-  if (eventDate < today) return end - start;
 
-  const current = minutesNow(now);
-  if (current <= start) return 0;
-  if (current >= end) return end - start;
-  return current - start;
+  let last = end;
+  if (eventDate === today) {
+    const current = minutesNow(now);
+    if (current <= start) return 0;
+    last = Math.min(end, current);
+  }
+  return intervals
+    ? minutesWithinIntervals({ date: eventDate, start, end: last }, intervals)
+    : last - start;
 }
 
 function normalizeSurface(value = '') {
   return String(value || '').trim().toLowerCase();
 }
 
-function plannedMinutesSince(startDate, planner, predicate, now) {
+function plannedMinutesSince(startDate, planner, predicate, now, intervals = null) {
   const firstDate = String(startDate || '');
   if (!firstDate) return null;
   const today = localDateKey(now);
@@ -248,26 +253,27 @@ function plannedMinutesSince(startDate, planner, predicate, now) {
       && String(event?.date || '') <= today
       && event?.attendanceStatus !== 'missed'
       && predicate(event))
-    .reduce((sum, event) => sum + completedEventMinutes(event, now), 0);
+    .reduce((sum, event) => sum + completedEventMinutes(event, now, intervals), 0);
 }
 
-function tennisMinutesSince(startDate, planner, now) {
-  return plannedMinutesSince(startDate, planner, event => event?.category === 'tennis', now);
+function tennisMinutesSince(startDate, planner, now, intervals = null) {
+  return plannedMinutesSince(startDate, planner, event => event?.category === 'tennis', now, intervals);
 }
 
-function shoeMinutes(shoe, planner, now) {
+function shoeMinutes(shoe, planner, now, intervals = null) {
   const surface = normalizeSurface(shoe?.surface);
   if (surface === 'athletics') {
-    return plannedMinutesSince(shoe.startDate, planner, event => event?.category === 'physical', now);
+    return plannedMinutesSince(shoe.startDate, planner, event => event?.category === 'physical', now, intervals);
   }
   if (!surface || surface === 'all court') {
-    return tennisMinutesSince(shoe.startDate, planner, now);
+    return tennisMinutesSince(shoe.startDate, planner, now, intervals);
   }
   return plannedMinutesSince(
     shoe.startDate,
     planner,
     event => event?.category === 'tennis' && normalizeSurface(event.surface) === surface,
     now,
+    intervals,
   );
 }
 
@@ -301,7 +307,8 @@ function equipmentAttentionItems(state, now) {
 
   const stringJob = currentStringJob(equipment);
   if (stringJob) {
-    const life = lifecycle(tennisMinutesSince(stringJob.date, planner, now), stringJob.hoursUsed);
+    const intervals = usageIntervals(equipment.usagePeriods, stringJob.racketId, true);
+    const life = lifecycle(tennisMinutesSince(stringJob.date, planner, now, intervals), stringJob.hoursUsed);
     if (life && life.ratio >= .75) {
       const overdue = life.ratio >= 1;
       rows.push({
@@ -318,7 +325,8 @@ function equipmentAttentionItems(state, now) {
   }
 
   for (const shoe of (equipment.shoes || []).filter(item => item?.status === 'active')) {
-    const life = lifecycle(shoeMinutes(shoe, planner, now), shoe.hoursUsed);
+    const intervals = usageIntervals(equipment.usagePeriods, shoe.id, true);
+    const life = lifecycle(shoeMinutes(shoe, planner, now, intervals), shoe.hoursUsed);
     if (!life || life.ratio < .75) continue;
     const overdue = life.ratio >= 1;
     rows.push({

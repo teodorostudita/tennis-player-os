@@ -193,5 +193,6 @@ export const defaultState = {
     rackets: [],
     stringJobs: [],
     shoes: [],
+    usagePeriods: [],
   },
 };

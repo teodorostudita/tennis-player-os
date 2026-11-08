@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.17',
+    date: '2026-11-08',
+    title: 'Equipment: ore contate solo quando il materiale è in uso',
+    details: [
+      'Le ore delle corde crescono solo mentre il telaio è in uso: su un telaio di riserva il conteggio si ferma e riprende quando torna in uso.',
+      'Lo stesso vale per le scarpe: le ore si contano solo mentre sono in uso.',
+      'Il riquadro “In uso” indica ora il solo telaio realmente in uso.',
+    ],
+  },
+  {
     version: '1.3.16',
     date: '2026-10-30',
     title: 'Cestino di sicurezza per Calendar e moduli',

@@ -1,4 +1,5 @@
 import { store } from '../data/store.js?v=1.2.4';
+import { usageIntervals, hasUsagePeriods, minutesWithinIntervals } from '../data/equipmentUsage.js?v=1.2.4';
 
 let pending = false;
 
@@ -17,7 +18,7 @@ function timeToMinutes(value) {
   return hours * 60 + minutes;
 }
 
-function completedEventMinutes(event, now = new Date()) {
+function completedEventMinutes(event, now = new Date(), intervals = null) {
   if (event?.attendanceStatus === 'missed') return 0;
   const start = timeToMinutes(event?.startTime);
   const end = timeToMinutes(event?.endTime);
@@ -26,19 +27,23 @@ function completedEventMinutes(event, now = new Date()) {
   const today = dateKey(now);
   const eventDate = String(event?.date || '');
   if (!eventDate || eventDate > today) return 0;
-  if (eventDate < today) return end - start;
 
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  if (nowMinutes <= start) return 0;
-  if (nowMinutes >= end) return end - start;
-  return nowMinutes - start;
+  let last = end;
+  if (eventDate === today) {
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    if (nowMinutes <= start) return 0;
+    last = Math.min(end, nowMinutes);
+  }
+  return intervals
+    ? minutesWithinIntervals({ date: eventDate, start, end: last }, intervals)
+    : last - start;
 }
 
 function normalizeSurface(value) {
   return String(value || '').trim().toLowerCase();
 }
 
-function plannedMinutesSince(startDate, planner = {}, predicate, now = new Date()) {
+function plannedMinutesSince(startDate, planner = {}, predicate, now = new Date(), intervals = null) {
   const firstDate = String(startDate || '');
   if (!firstDate) return null;
 
@@ -52,19 +57,29 @@ function plannedMinutesSince(startDate, planner = {}, predicate, now = new Date(
       && String(event?.date || '') <= today
       && predicate(event)
     )
-    .reduce((sum, event) => sum + completedEventMinutes(event, now), 0);
+    .reduce((sum, event) => sum + completedEventMinutes(event, now, intervals), 0);
 }
 
-function tennisMinutesSince(startDate, planner = {}, now = new Date()) {
+function tennisMinutesSince(startDate, planner = {}, now = new Date(), intervals = null) {
   return plannedMinutesSince(
     startDate,
     planner,
     event => event?.category === 'tennis',
     now,
+    intervals,
   );
 }
 
-function shoeUsage(shoe, planner = {}, now = new Date()) {
+function shoeUsage(shoe, planner = {}, now = new Date(), periods = []) {
+  const isActive = shoe?.status === 'active';
+  const usage = shoeUsageInIntervals(shoe, planner, now, usageIntervals(periods, shoe?.id, isActive));
+  // Scarpe non in uso e senza periodi registrati: le ore reali non sono note.
+  return isActive || hasUsagePeriods(periods, shoe?.id)
+    ? usage
+    : { ...usage, minutes: null, partial: false };
+}
+
+function shoeUsageInIntervals(shoe, planner, now, intervals) {
   const surface = normalizeSurface(shoe?.surface);
 
   if (surface === 'athletics') {
@@ -74,6 +89,7 @@ function shoeUsage(shoe, planner = {}, now = new Date()) {
         planner,
         event => event?.category === 'physical',
         now,
+        intervals,
       ),
       partial: false,
       sourceLabel: 'Atletica dal primo uso',
@@ -82,7 +98,7 @@ function shoeUsage(shoe, planner = {}, now = new Date()) {
 
   if (surface === 'all court') {
     return {
-      minutes: tennisMinutesSince(shoe?.startDate, planner, now),
+      minutes: tennisMinutesSince(shoe?.startDate, planner, now, intervals),
       partial: false,
       sourceLabel: 'Tennis dal primo uso',
     };
@@ -104,7 +120,7 @@ function shoeUsage(shoe, planner = {}, now = new Date()) {
   );
 
   const minutes = matching.reduce(
-    (sum, event) => sum + completedEventMinutes(event, now),
+    (sum, event) => sum + completedEventMinutes(event, now, intervals),
     0,
   );
 
@@ -291,8 +307,8 @@ function shoeName(shoe) {
   return [shoe?.brand, shoe?.model].filter(Boolean).join(' ') || 'Scarpe';
 }
 
-function createFootwearMiniCard(shoe, planner, now) {
-  const usage = shoeUsage(shoe, planner, now);
+function createFootwearMiniCard(shoe, planner, now, periods) {
+  const usage = shoeUsage(shoe, planner, now, periods);
   const card = document.createElement('article');
   card.className = `equipment-footwear-mini ${normalizeSurface(shoe.surface) === 'athletics' ? 'is-athletics' : 'is-tennis'}`;
 
@@ -401,7 +417,7 @@ function reshapeSetup(state, now) {
   const footwearBody = document.createElement('div');
   footwearBody.className = 'equipment-footwear-grid';
   if (activeShoes.length) {
-    activeShoes.forEach(shoe => footwearBody.appendChild(createFootwearMiniCard(shoe, planner, now)));
+    activeShoes.forEach(shoe => footwearBody.appendChild(createFootwearMiniCard(shoe, planner, now, equipment.usagePeriods)));
   } else {
     const empty = document.createElement('div');
     empty.className = 'equipment-footwear-empty';
@@ -436,7 +452,9 @@ function enhanceRacketCards(state, now) {
     const currentString = getCurrentStringJob(racket.id, jobs);
     if (!currentString) return;
 
-    const actualMinutes = tennisMinutesSince(currentString.date, planner, now);
+    const isCurrent = racket.id === equipment.primaryRacketId;
+    const intervals = usageIntervals(equipment.usagePeriods, racket.id, isCurrent);
+    const actualMinutes = tennisMinutesSince(currentString.date, planner, now, intervals);
     const strong = stringRow.querySelector(':scope > strong');
     if (!strong) return;
 
@@ -449,8 +467,9 @@ function enhanceRacketCards(state, now) {
     details.className = 'equipment-string-live-usage';
     for (const value of [
       `Montata: ${formatDate(currentString.date)}`,
-      `Tennis dal montaggio: ${formatHoursFromMinutes(actualMinutes)}`,
+      `Tennis con questa corda: ${formatHoursFromMinutes(actualMinutes)}`,
       `Ore previste: ${formatHoursValue(currentString.hoursUsed)}`,
+      ...(isCurrent ? [] : ['Conteggio fermo: telaio non in uso']),
     ]) {
       const line = document.createElement('span');
       line.textContent = value;
@@ -484,8 +503,9 @@ function enhanceCurrentSetupData(state, now) {
       if (['Ore uso', 'Ore previste'].includes(label.textContent.trim())) label.textContent = 'Ore previste';
     });
 
-    const actualMinutes = tennisMinutesSince(job.date, planner, now);
-    specs.append(createSpec('Tennis dal montaggio', formatHoursFromMinutes(actualMinutes)));
+    const intervals = usageIntervals(equipment.usagePeriods, equipment.primaryRacketId, true);
+    const actualMinutes = tennisMinutesSince(job.date, planner, now, intervals);
+    specs.append(createSpec('Tennis con questa corda', formatHoursFromMinutes(actualMinutes)));
     const life = createLifecycleBlock({ actualMinutes, plannedHours: job.hoursUsed, noun: 'Corde' });
     if (life) {
       const action = card.querySelector('.equipment-inline-action');
@@ -534,7 +554,7 @@ function enhanceShoeCards(state, now) {
       if (label.textContent.trim() === 'Ore uso') label.textContent = 'Ore previste';
     });
 
-    const usage = shoeUsage(shoe, planner, now);
+    const usage = shoeUsage(shoe, planner, now, equipment.usagePeriods);
     specs.append(createSpec(
       usage.sourceLabel,
       formatHoursFromMinutes(usage.minutes, usage.partial),
