@@ -1,5 +1,16 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.18',
+    date: '2026-11-23',
+    title: 'VR Lab: nuovo esercizio «Palla in salita»',
+    details: [
+      'Un lanciapalle oltre la rete manda una palla ben visibile che rimbalza tra la linea del servizio e quella di fondo, poco a destra o a sinistra.',
+      'Si parte poco dietro la linea di fondo, si avanza e si tocca la palla con il controller poco prima dell’apice del rimbalzo: +100 al tempo ideale, 0 all’apice, negativo in discesa, −100 se mancata.',
+      'La palla successiva parte solo quando si è tornati fermi nel cerchio di partenza. Suoni diversi per lancio, rimbalzo e per i tre esiti.',
+      'Impostabili numero di palle, difficoltà, anticipo ideale (0,1–0,3 s) e spazio libero (2,5 o 3 m); storico dedicato nel modulo VR Lab.',
+    ],
+  },
+  {
     version: '1.3.17',
     date: '2026-11-08',
     title: 'Equipment: ore contate solo quando il materiale è in uso',

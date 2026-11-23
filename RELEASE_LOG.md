@@ -1,5 +1,16 @@
 # Tennis Player OS — Release Log
 
+## v1.3.18 — VR Lab: esercizio «Palla in salita»
+- Nuova pagina `vr-anticipo.html` con `assets/js/vr/rising/`: `risingDrill.js` (traiettoria, punteggio, macchina a stati; funzioni pure verificabili con Node), `risingTrainer.js` (Three.js, controller, anteprima desktop), `risingAudio.js` (suoni sintetizzati), `risingPage.js` (pagina, impostazioni, checklist di sicurezza).
+- Traiettoria balistica (sola gravità) generata a ritroso dall'impatto ideale: l'apice dopo il rimbalzo e l'istante ideale (`leadS` prima dell'apice) sono esatti. Lanciapalle al centro, 1–3,5 m dietro la rete secondo la difficoltà; rimbalzo sempre tra la linea del servizio (+0,3 m) e −0,5 m dalla linea di fondo; impatto ideale a 0,40–0,95 m di lato, 0,8–1,25 m di altezza, a `spaceM − 1,0…spaceM − 0,4` m davanti alla partenza (z = +0,5 m).
+- Difficoltà: restituzione verticale 0,62 / 0,70 / 0,78 e velocità orizzontale conservata 0,62 / 0,72 / 0,82. Lancio → impatto ideale ≈ 1,7 / 1,5 / 1,35 s; palla dopo il rimbalzo 14–39 km/h.
+- Punteggio con τ = apice − contatto: τ = L → +100, τ = 0 → 0, τ ≤ −L → −100; τ > L scende fino a 0 a τ = 2L senza andare sotto zero; palla mancata −100. Esiti «in salita» / «all'apice» (|τ| ≤ 30 ms) / «in discesa» con suoni diversi (due note ascendenti, nota neutra, ronzio discendente; la mancata usa quello negativo). Suoni spaziali di lancio, rimbalzo e contatto.
+- Contatto: distanza centro palla – grip del controller ≤ 13 cm, con test di avvicinamento minimo tra due frame (niente palle «attraversate» a bassi fps) e istante interpolato.
+- In VR il primo grilletto fissa la partenza (posizione della testa e direzione dello sguardo, `frameFrom` di Altezza). La palla parte 0,4–1,1 s dopo che la testa è rimasta 0,8 s nel cerchio di partenza (raggio 35 cm). Corsia tratteggiata a terra con lo spazio richiesto, rossa se superata.
+- Salvataggio in `vr_training_sessions` con `drill_key = 'rising_ball'` (`mean_error_cm` nullo, metriche in `summary`: punteggio medio/mediano, conteggi per esito, scarto medio in ms, tempo di partenza in avanti). Per palla: tempi di rimbalzo/ideale/apice, punti, contatto, `tauMs`, `deltaMs`, `score`.
+- Modulo 13: scheda di avvio «Palla in salita» e storico dedicato con andamento del punteggio; griglia a tre colonne con storici a tutta larghezza.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.17 — Equipment: periodi di uso per corde e scarpe
 - Segnalazione: le ore corde crescevano anche sui telai non in uso. `enhanceRacketCards` sommava tutto il Tennis dalla data di montaggio per ogni telaio con corda `installed`; le scarpe avevano lo stesso difetto per gli stati diversi da `active`.
 - Nuovo `assets/js/data/equipmentUsage.js`, senza dipendenze dal DOM, e nuovo campo `equipment.usagePeriods` (`[{ itemId, from, to }]`, orari locali `YYYY-MM-DDTHH:mm`) nel payload JSON del modulo: nessuna migration.

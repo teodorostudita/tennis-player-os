@@ -9,6 +9,7 @@ import {
 import { showInAppAlert, showInAppConfirm } from '../ui/inAppMessages.js?v=1.2.6';
 import { DIFFICULTIES, SHOTS, SHOT_TYPES } from '../vr/physicsConfig.js?v=1.3.7';
 import { OCCLUSION_MODES } from '../vr/occlusion.js?v=1.3.7';
+import { RISING_DIFFICULTIES, RISING_DRILL_KEY } from '../vr/rising/risingDrill.js?v=1.3.18';
 
 function escapeHtml(value = '') {
   return String(value)
@@ -109,10 +110,83 @@ function historyMarkup(sessions, canDelete) {
   `;
 }
 
+function score(value) {
+  if (value == null) return '—';
+  const n = Math.round(value);
+  return n > 0 ? `+${n}` : `${n}`;
+}
+
+function deltaText(ms) {
+  if (ms == null) return '—';
+  if (Math.abs(ms) < 10) return 'sul tempo';
+  return ms < 0 ? `${Math.round(-ms)} ms prima` : `${Math.round(ms)} ms dopo`;
+}
+
+function risingTrendSvg(sessions) {
+  const points = [...sessions].reverse().filter(s => s.summary?.meanScore != null);
+  if (points.length < 2) {
+    return '<p class="vr-muted">Il grafico compare dopo almeno due serie.</p>';
+  }
+  const values = points.map(s => Number(s.summary.meanScore));
+  const w = 600;
+  const h = 120;
+  const pad = 8;
+  const x = i => pad + (i * (w - 2 * pad)) / (points.length - 1);
+  const y = v => pad + ((100 - v) / 200) * (h - 2 * pad); // da +100 (alto) a −100 (basso)
+  const path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  return `
+    <svg class="vr-lab-trend" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img"
+      aria-label="Andamento del punteggio medio: da ${score(values[0])} a ${score(values.at(-1))}">
+      <line x1="0" x2="${w}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="#9fb1c9" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
+      <path d="${path}" fill="none" stroke="#2b5c9e" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+      ${values.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="#2b5c9e" vector-effect="non-scaling-stroke"><title>${score(v)}</title></circle>`).join('')}
+    </svg>
+    <p class="vr-muted">Punteggio medio per serie (da −100 a +100, tratteggio = 0), dalla più vecchia alla più recente. Più in alto è meglio.</p>
+  `;
+}
+
+function risingHistoryMarkup(sessions, canDelete) {
+  if (!sessions.length) {
+    return '<p class="vr-muted">Nessuna serie registrata.</p>';
+  }
+  return `
+    ${risingTrendSvg(sessions)}
+    <table class="vr-lab-table">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Palle</th>
+          <th class="hide-mobile">Difficoltà</th>
+          <th class="hide-mobile">Anticipo</th>
+          <th>Medio</th>
+          <th class="hide-mobile">Salita · apice · discesa · mancate</th>
+          <th class="hide-mobile">Scarto medio</th>
+          ${canDelete ? '<th></th>' : ''}
+        </tr>
+      </thead>
+      <tbody>
+        ${sessions.map(s => `
+          <tr>
+            <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+            <td class="num">${s.trial_count}${s.summary?.interrupted ? ` <small title="Serie interrotta">/${s.summary.plannedTrialCount ?? ''} interrotta</small>` : ''}</td>
+            <td class="hide-mobile">${escapeHtml(RISING_DIFFICULTIES[s.settings?.difficulty]?.label || '—')}</td>
+            <td class="num hide-mobile">${s.settings?.leadS == null ? '—' : `${String(s.settings.leadS).replace('.', ',')} s`}</td>
+            <td class="num"><strong>${score(s.summary?.meanScore)}</strong></td>
+            <td class="num hide-mobile">${[s.summary?.rising, s.summary?.apex, s.summary?.falling, s.summary?.misses].map(v => v ?? '—').join(' · ')}</td>
+            <td class="hide-mobile">${escapeHtml(deltaText(s.summary?.meanDeltaMs))}</td>
+            ${canDelete ? `<td><button type="button" data-vr-delete="${escapeHtml(s.id)}" aria-label="Elimina sessione">✕</button></td>` : ''}
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
 export function renderVrLab({ main, title, store }) {
   const athleteId = store.getState().athlete?.id || '';
   const url = vrUrl(athleteId);
   const heightUrl = vrUrl(athleteId, './vr-altezza.html');
+  const risingUrl = vrUrl(athleteId, './vr-anticipo.html');
   const canLaunch = canWriteModule('vr');
   const canDelete = Boolean(getCurrentAccess().isAdmin);
   title.textContent = moduleTitle('vr');
@@ -120,14 +194,14 @@ export function renderVrLab({ main, title, store }) {
   main.innerHTML = `
     <div class="section-head">
       <div>
-        <h3>VR Lab · Lettura del colpo</h3>
-        <p>Un avversario animato gioca dal fondo campo un dritto in topspin, slice o piatto. Con l’occlusione prima o all’impatto l’atleta legge solo il gesto e indica con il controller dove rimbalzerà la palla nel suo campo.</p>
+        <h3>VR Lab</h3>
+        <p>Esercizi in realtà virtuale per Meta Quest 2/3 (Meta Quest Browser): lettura del colpo dell’avversario, anticipo sulla palla in salita, esposizione all’altezza.</p>
       </div>
     </div>
 
     <section class="vr-lab-grid">
       <article class="panel">
-        <div class="panel-header"><h3>Avvio</h3><p>Meta Quest 2/3 · Meta Quest Browser</p></div>
+        <div class="panel-header"><h3>Lettura del colpo</h3><p>Un avversario animato gioca un dritto in topspin, slice o piatto: l’atleta indica con il controller dove rimbalzerà la palla, anche leggendo solo il gesto.</p></div>
         <div class="panel-body vr-lab-launch">
           ${canLaunch
             ? `<a class="button button-primary" href="${escapeHtml(url)}">Apri VR Lab →</a>`
@@ -156,8 +230,23 @@ export function renderVrLab({ main, title, store }) {
       </article>
 
       <article class="panel">
-        <div class="panel-header"><h3>Storico</h3><p>Errore medio tra punto indicato e rimbalzo reale, anche per tipo di colpo.</p></div>
+        <div class="panel-header"><h3>Palla in salita</h3><p>Anticipo · movimento in avanti · tempo di impatto</p></div>
+        <div class="panel-body vr-lab-launch">
+          <p class="vr-muted">Un lanciapalle oltre la rete manda una palla alta e lenta. L’atleta avanza dalla linea di fondo e la tocca con il controller poco prima dell’apice del rimbalzo: +100 al tempo ideale, 0 all’apice, negativo in discesa. Servono 2,5–3 m liberi in avanti.</p>
+          ${canLaunch
+            ? `<a class="button button-primary" href="${escapeHtml(risingUrl)}">Apri Palla in salita →</a>`
+            : '<p class="vr-notice">Serve il permesso di scrittura sul modulo.</p>'}
+        </div>
+      </article>
+
+      <article class="panel vr-lab-wide">
+        <div class="panel-header"><h3>Storico · Lettura del colpo</h3><p>Errore medio tra punto indicato e rimbalzo reale, anche per tipo di colpo.</p></div>
         <div class="panel-body" id="vr-lab-history"><p class="vr-muted">Caricamento…</p></div>
+      </article>
+
+      <article class="panel vr-lab-wide">
+        <div class="panel-header"><h3>Storico · Palla in salita</h3><p>Punteggio medio per serie e distribuzione dei contatti.</p></div>
+        <div class="panel-body" id="vr-lab-rising-history"><p class="vr-muted">Caricamento…</p></div>
       </article>
     </section>
   `;
@@ -172,6 +261,7 @@ export function renderVrLab({ main, title, store }) {
   });
 
   const historyHost = main.querySelector('#vr-lab-history');
+  const risingHost = main.querySelector('#vr-lab-rising-history');
 
   async function refresh() {
     if (!historyHost.isConnected) return;
@@ -183,10 +273,14 @@ export function renderVrLab({ main, title, store }) {
         pendingNote.hidden = !pending;
         pendingNote.textContent = `${pending} sessione/i in attesa di salvataggio su questo dispositivo.`;
       }
-      const sessions = await loadVrSessions(athleteId);
+      const [sessions, risingSessions] = await Promise.all([
+        loadVrSessions(athleteId),
+        loadVrSessions(athleteId, { drillKey: RISING_DRILL_KEY }),
+      ]);
       if (!historyHost.isConnected) return;
       historyHost.innerHTML = historyMarkup(sessions, canDelete);
-      historyHost.querySelectorAll('[data-vr-delete]').forEach(button => {
+      if (risingHost) risingHost.innerHTML = risingHistoryMarkup(risingSessions, canDelete);
+      main.querySelectorAll('[data-vr-delete]').forEach(button => {
         button.addEventListener('click', async () => {
           const confirmed = await showInAppConfirm('La sessione VR verrà eliminata definitivamente.', {
             title: 'Eliminare la sessione?',
@@ -204,6 +298,7 @@ export function renderVrLab({ main, title, store }) {
       });
     } catch (error) {
       historyHost.innerHTML = `<p class="vr-notice">${escapeHtml(error.message)}</p>`;
+      if (risingHost) risingHost.innerHTML = '';
     }
   }
 
