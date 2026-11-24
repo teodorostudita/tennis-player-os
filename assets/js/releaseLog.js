@@ -1,5 +1,14 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.19',
+    date: '2026-11-24',
+    title: 'VR Lab assegnabile agli utenti',
+    details: [
+      'In Utenti & Accessi il modulo VR Lab compare tra i permessi e si può assegnare come gli altri moduli: lettura per vedere lo storico, lettura + scrittura per avviare e salvare gli esercizi.',
+      'Chi non ha il permesso continua a non vedere il modulo nel menu.',
+    ],
+  },
+  {
     version: '1.3.18',
     date: '2026-11-23',
     title: 'VR Lab: nuovo esercizio «Palla in salita»',

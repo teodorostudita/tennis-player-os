@@ -29,6 +29,7 @@ const MODULE_KEYS = new Set([
   'visual',
   'economics',
   'calendar',
+  'vr',
 ]);
 
 type PermissionInput = {

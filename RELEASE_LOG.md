@@ -1,5 +1,12 @@
 # Tennis Player OS — Release Log
 
+## v1.3.19 — VR Lab concedibile da Utenti & Accessi
+- Il modulo 13 «VR Lab» compare ora nell'elenco dei permessi del pannello account (Nessuno / Lettura / Lettura + scrittura) e si può assegnare ai member come gli altri moduli.
+- Frontend: `accessManagement.js` usa tutti i `modules` (tolto il filtro `adminOnly`). In `schema.js` il flag diventa `hideWithoutAccess`: in barra laterale e home VR Lab resta visibile solo a chi ha il permesso di lettura (`app.js`, `sidebar.js`).
+- Migration `20261124120000_vr_module_grantable.sql`, nuova e non distruttiva: ricrea `replace_owner_user_access()` identica a quella di `20261012220000` con `'vr'` tra i moduli ammessi.
+- Edge Functions `create-user` e `invite-user`: `'vr'` aggiunto a `MODULE_KEYS`.
+- Le policy di `vr_training_sessions` usavano già `has_module_access(athlete_id, 'vr', …)`: con lettura il member vede lo storico, con scrittura avvia e salva le serie. L'eliminazione delle serie resta riservata agli admin.
+
 ## v1.3.18 — VR Lab: esercizio «Palla in salita»
 - Nuova pagina `vr-anticipo.html` con `assets/js/vr/rising/`: `risingDrill.js` (traiettoria, punteggio, macchina a stati; funzioni pure verificabili con Node), `risingTrainer.js` (Three.js, controller, anteprima desktop), `risingAudio.js` (suoni sintetizzati), `risingPage.js` (pagina, impostazioni, checklist di sicurezza).
 - Traiettoria balistica (sola gravità) generata a ritroso dall'impatto ideale: l'apice dopo il rimbalzo e l'istante ideale (`leadS` prima dell'apice) sono esatti. Lanciapalle al centro, 1–3,5 m dietro la rete secondo la difficoltà; rimbalzo sempre tra la linea del servizio (+0,3 m) e −0,5 m dalla linea di fondo; impatto ideale a 0,40–0,95 m di lato, 0,8–1,25 m di altezza, a `spaceM − 1,0…spaceM − 0,4` m davanti alla partenza (z = +0,5 m).

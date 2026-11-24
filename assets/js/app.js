@@ -98,7 +98,7 @@ function renderDashboard() {
     </div>
 
     <section class="module-grid">
-      ${modules.filter(m => !m.adminOnly || canReadModule(m.id)).map(m => `
+      ${modules.filter(m => !m.hideWithoutAccess || canReadModule(m.id)).map(m => `
         <article class="module-card" style="background:${m.color}">
           <div>
             <div class="module-top">
