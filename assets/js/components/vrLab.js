@@ -10,6 +10,7 @@ import { showInAppAlert, showInAppConfirm } from '../ui/inAppMessages.js?v=1.2.6
 import { DIFFICULTIES, SHOTS, SHOT_TYPES } from '../vr/physicsConfig.js?v=1.3.7';
 import { OCCLUSION_MODES } from '../vr/occlusion.js?v=1.3.7';
 import { RISING_DIFFICULTIES, RISING_DRILL_KEY } from '../vr/rising/risingDrill.js?v=1.3.18';
+import { DISTURBANCE_LEVELS, DRILLS as HEIGHT_DRILLS, HEIGHT_DRILL_KEY } from '../vr/height/drillCatalog.js?v=1.3.21';
 import { FLASH_DRILL_KEY } from '../vr/neuro/flashDrill.js?v=1.3.20';
 import { FIELDS } from '../vr/neuro/targetEngine.js?v=1.3.20';
 
@@ -249,6 +250,50 @@ function flashHistoryMarkup(sessions, canDelete) {
   `;
 }
 
+function heightSeconds(ms) {
+  return ms == null ? '—' : `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
+}
+
+// Altezza: una riga per esercizio in quota (drill_key height_task).
+function heightHistoryMarkup(sessions, canDelete) {
+  if (!sessions.length) {
+    return '<p class="vr-muted">Nessun esercizio in quota registrato.</p>';
+  }
+  return `
+    <table class="vr-lab-table">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Esercizio</th>
+          <th class="hide-mobile">Quota</th>
+          <th class="hide-mobile">Disturbi</th>
+          <th>Tempo medio</th>
+          <th>Precisione</th>
+          <th class="hide-mobile">Costo della paura</th>
+          <th class="hide-mobile">Oscillazione</th>
+          ${canDelete ? '<th></th>' : ''}
+        </tr>
+      </thead>
+      <tbody>
+        ${sessions.map(s => `
+          <tr>
+            <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+            <td>${escapeHtml(HEIGHT_DRILLS[s.settings?.drill]?.label || '—')}</td>
+            <td class="num hide-mobile">${s.settings?.altitudeM == null ? '—' : `${s.settings.altitudeM} m`}${s.settings?.posture === 'seated' ? ' <small>seduto</small>' : ''}</td>
+            <td class="hide-mobile">${escapeHtml((DISTURBANCE_LEVELS[s.settings?.disturbance]?.label || '—').split(' · ')[0])}</td>
+            <td class="num"><strong>${heightSeconds(s.summary?.meanRtMs)}</strong></td>
+            <td class="num">${s.summary?.accuracyPct == null ? '—' : `${s.summary.accuracyPct}%`}</td>
+            <td class="num hide-mobile" title="Tempo medio con disturbo meno tempo medio a riposo">${s.summary?.fearCostMs == null ? '—' : `${s.summary.fearCostMs >= 0 ? '+' : '−'}${Math.abs(s.summary.fearCostMs)} ms`}</td>
+            <td class="num hide-mobile">${s.summary?.lateralRmsCm == null ? '—' : `${String(s.summary.lateralRmsCm).replace('.', ',')} cm`}</td>
+            ${canDelete ? `<td><button type="button" data-vr-delete="${escapeHtml(s.id)}" aria-label="Elimina sessione">✕</button></td>` : ''}
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+    <p class="vr-muted">Costo della paura: quanto si rallenta nelle prove arrivate durante o subito dopo un disturbo, rispetto a quelle a riposo. Oscillazione: scarto laterale della testa durante l’esercizio.</p>
+  `;
+}
+
 export function renderVrLab({ main, title, store }) {
   const athleteId = store.getState().athlete?.id || '';
   const url = vrUrl(athleteId);
@@ -294,6 +339,7 @@ export function renderVrLab({ main, title, store }) {
           ${canLaunch
             ? `<a class="button button-primary" href="${escapeHtml(heightUrl)}">Apri Altezza →</a>`
             : '<p class="vr-notice">Serve il permesso di scrittura sul modulo.</p>'}
+          <div id="vr-lab-height-history"><p class="vr-muted">Caricamento…</p></div>
         </div>
       </article>
 
@@ -345,6 +391,7 @@ export function renderVrLab({ main, title, store }) {
 
   const historyHost = main.querySelector('#vr-lab-history');
   const risingHost = main.querySelector('#vr-lab-rising-history');
+  const heightHost = main.querySelector('#vr-lab-height-history');
   const flashHost = main.querySelector('#vr-lab-flash-history');
 
   async function refresh() {
@@ -357,15 +404,17 @@ export function renderVrLab({ main, title, store }) {
         pendingNote.hidden = !pending;
         pendingNote.textContent = `${pending} sessione/i in attesa di salvataggio su questo dispositivo.`;
       }
-      const [sessions, risingSessions, flashSessions] = await Promise.all([
+      const [sessions, risingSessions, flashSessions, heightSessions] = await Promise.all([
         loadVrSessions(athleteId),
         loadVrSessions(athleteId, { drillKey: RISING_DRILL_KEY }),
         loadVrSessions(athleteId, { drillKey: FLASH_DRILL_KEY }),
+        loadVrSessions(athleteId, { drillKey: HEIGHT_DRILL_KEY }),
       ]);
       if (!historyHost.isConnected) return;
       historyHost.innerHTML = historyMarkup(sessions, canDelete);
       if (risingHost) risingHost.innerHTML = risingHistoryMarkup(risingSessions, canDelete);
       if (flashHost) flashHost.innerHTML = flashHistoryMarkup(flashSessions, canDelete);
+      if (heightHost) heightHost.innerHTML = heightHistoryMarkup(heightSessions, canDelete);
       main.querySelectorAll('[data-vr-delete]').forEach(button => {
         button.addEventListener('click', async () => {
           const confirmed = await showInAppConfirm('La sessione VR verrà eliminata definitivamente.', {
@@ -385,6 +434,7 @@ export function renderVrLab({ main, title, store }) {
     } catch (error) {
       historyHost.innerHTML = `<p class="vr-notice">${escapeHtml(error.message)}</p>`;
       if (risingHost) risingHost.innerHTML = '';
+      if (heightHost) heightHost.innerHTML = '';
       if (flashHost) flashHost.innerHTML = '';
     }
   }

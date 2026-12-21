@@ -4,9 +4,10 @@ import { requireAuthenticatedSession } from '../../cloud/auth.js?v=1.2.6';
 import { loadCurrentAccountAccess } from '../../cloud/accountAccess.js?v=1.2.6';
 import { canReadModule, canWriteModule, loadCurrentAccess } from '../../cloud/access.js?v=1.2.24';
 import { getSelectedAthleteId, loadAccessibleAthletes } from '../../cloud/athlete.js?v=1.2.6';
-import { saveVrDiagnostics } from '../../cloud/vrTrainingCloud.js?v=1.3.7';
+import { flushPendingVrSessions, saveVrDiagnostics, saveVrSession } from '../../cloud/vrTrainingCloud.js?v=1.3.7';
 import { moduleTitle } from '../../data/schema.js?v=1.2.6';
-import { ALTITUDES, createHeightTrainer, isImmersiveVrSupported } from './heightTrainer.js?v=1.3.14';
+import { ALTITUDES, createHeightTrainer, isImmersiveVrSupported } from './heightTrainer.js?v=1.3.21';
+import { DISTURBANCE_LEVELS, DRILLS, HEIGHT_DRILL_KEY } from './drillCatalog.js?v=1.3.21';
 
 const SETTINGS_KEY = 'tennisPlayerOS.vr.heightSettings.v1';
 const DIAGNOSTICS_KEY = 'tennisPlayerOS.vr.heightDiagnostics.v1';
@@ -17,6 +18,8 @@ const DEFAULT_SETTINGS = {
   railings: true,
   beamWidthCm: 25,
   plankThicknessCm: 3,
+  drill: 'bigG',
+  disturbance: 'light',
 };
 
 const root = document.querySelector('#vr-root');
@@ -43,7 +46,40 @@ function normalizeSettings(raw = {}) {
     railings: raw.railings !== false,
     beamWidthCm: Math.round(clamp(raw.beamWidthCm, 10, 60, DEFAULT_SETTINGS.beamWidthCm)),
     plankThicknessCm: Math.round(clamp(raw.plankThicknessCm, 0, 10, DEFAULT_SETTINGS.plankThicknessCm)),
+    drill: DRILLS[raw.drill] ? raw.drill : DEFAULT_SETTINGS.drill,
+    disturbance: DISTURBANCE_LEVELS[raw.disturbance] ? raw.disturbance : DEFAULT_SETTINGS.disturbance,
   };
+}
+
+function seconds(ms) {
+  return ms == null ? '—' : `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
+}
+
+function signedMs(ms) {
+  if (ms == null) return '—';
+  return `${ms >= 0 ? '+' : '−'}${Math.abs(ms)} ms`;
+}
+
+function renderDrillResult(host, result, saveText = '') {
+  if (!result) {
+    host.innerHTML = '<p class="vr-muted">Nessun esercizio completato in questa sessione.</p>';
+    return;
+  }
+  const sm = result.summary;
+  const outcome = result.kind === 'minefield'
+    ? `${sm.successes} disinnescati · ${sm.exploded} esplosi`
+    : `${sm.successes}/${sm.trialCount}${result.kind === 'rale' ? ` · ${sm.wrongHand} mano sbagliata` : ''} · ${sm.misses} mancati`;
+  host.innerHTML = `
+    <p><strong>${escapeHtml(DRILLS[result.kind]?.label || result.kind)}</strong> · ${escapeHtml(ALTITUDES[result.settings?.altitude]?.label || '')} · disturbi ${escapeHtml((DISTURBANCE_LEVELS[result.settings?.disturbance]?.label || '').split(' · ')[0].toLowerCase())}</p>
+    <div class="vr-stats">
+      <div><span>Tempo medio</span><strong>${seconds(sm.meanRtMs)}</strong></div>
+      <div><span>Precisione</span><strong>${sm.accuracyPct ?? '—'}%</strong></div>
+      <div><span>Costo della paura</span><strong>${signedMs(sm.fearCostMs)}</strong></div>
+      <div><span>Oscillazione testa</span><strong>${sm.lateralRmsCm ?? '—'} cm</strong></div>
+    </div>
+    <p class="vr-muted">${escapeHtml(outcome)} · a riposo ${seconds(sm.calm.meanRtMs)} (${sm.calm.count}) · con disturbo ${seconds(sm.disturbed.meanRtMs)} (${sm.disturbed.count}) · ${sm.disturbanceCount} disturbi${sm.offBeamPct == null ? '' : ` · testa fuori trave ${sm.offBeamPct}% del tempo`}</p>
+    ${saveText ? `<p class="vr-save">${escapeHtml(saveText)}</p>` : ''}
+  `;
 }
 
 function loadSettings() {
@@ -153,7 +189,7 @@ async function renderPage(athlete) {
       <section class="vr-stage-card">
         <div id="vr-stage" class="vr-stage" aria-label="Anteprima della trave"></div>
         <p class="vr-muted vr-stage-hint">
-          Anteprima su schermo: trascina per guardarti intorno · frecce/WASD spostano la testa · C si accovaccia (prova la pausa) · G = grip (torna a terra) · spazio = grilletto.
+          Anteprima su schermo: trascina per guardarti intorno · frecce/WASD spostano la testa · C si accovaccia (prova la pausa) · G = grip (torna a terra) · spazio = grilletto (inizia l’esercizio) · clic su un bersaglio = tocco con la destra, Maiusc+clic con la sinistra.
         </p>
       </section>
 
@@ -188,7 +224,26 @@ async function renderPage(athlete) {
             <input type="checkbox" name="railings" ${settings.railings ? 'checked' : ''} />
             Ringhiere ai lati della trave
           </label>
+          <label>Esercizio in quota
+            <select name="drill">
+              ${Object.entries(DRILLS).map(([key, item]) => `
+                <option value="${key}" ${settings.drill === key ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}
+            </select>
+          </label>
+          <p class="vr-muted" id="vr-drill-description">${escapeHtml(DRILLS[settings.drill].description)}</p>
+          <label>Disturbi (paura aggiuntiva)
+            <select name="disturbance">
+              ${Object.entries(DISTURBANCE_LEVELS).map(([key, item]) => `
+                <option value="${key}" ${settings.disturbance === key ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}
+            </select>
+          </label>
+          <p class="vr-muted">Raffica di vento con polvere, scricchiolio e vibrazione della trave, uccello che passa vicino, bullone che cade nel vuoto. Arrivano a sorpresa: il riepilogo confronta le risposte subito dopo un disturbo con quelle a riposo.</p>
         </form>
+      </section>
+
+      <section class="vr-card">
+        <h2>Ultimo esercizio</h2>
+        <div id="vr-drill-result"></div>
       </section>
 
       <section class="vr-card">
@@ -204,6 +259,7 @@ async function renderPage(athlete) {
             : `<p class="vr-notice">WebXR immersivo non disponibile su questo browser. Apri questa pagina dal <strong>Meta Quest Browser</strong> con lo stesso account: <code>${escapeHtml(location.origin + location.pathname)}</code></p>`}
         </div>
         <p class="vr-notice" id="vr-safety-hint" hidden></p>
+        <p class="vr-muted"><strong>In quota:</strong> grilletto = inizia l’esercizio (conto alla rovescia di 3 s); tocca i bersagli con la sfera gialla in punta al controller. Restano tutti a portata di braccio: non serve sporgersi né piegarsi.</p>
         <p class="vr-muted"><strong>In VR:</strong> grilletto = avanti · <strong>grip (tasto laterale) in qualsiasi momento = torna subito a terra</strong> in un ambiente neutro.
           Se la testa scende di colpo o esci dall’area dell’asse, la scena si oscura e va in pausa.
           Per uscire: tasto <strong>Meta</strong> → <strong>Esci</strong>.</p>
@@ -228,6 +284,9 @@ async function renderPage(athlete) {
   const enterButton = root.querySelector('#vr-enter');
   const diagnosticsHost = root.querySelector('#vr-diagnostics');
   renderDiagnostics(diagnosticsHost, readDiagnostics());
+  const resultHost = root.querySelector('#vr-drill-result');
+  renderDrillResult(resultHost, null);
+  void flushPendingVrSessions();
 
   let diagnosticsUpload = null;
   const trainer = createHeightTrainer({
@@ -238,6 +297,22 @@ async function renderPage(athlete) {
       if (!diagnosticsUpload) {
         diagnosticsUpload = saveVrDiagnostics(snapshot).finally(() => { diagnosticsUpload = null; });
       }
+    },
+    // Una riga di vr_training_sessions per esercizio completato (drill_key height_task).
+    onDrillComplete: async session => {
+      const outcome = await saveVrSession({
+        ...session,
+        drillKey: HEIGHT_DRILL_KEY,
+        athleteId: athlete.id,
+        device: /OculusBrowser|Quest/i.test(navigator.userAgent) ? 'Meta Quest' : 'Browser desktop',
+      });
+      const saveText = outcome.saved
+        ? 'Salvato nel cloud.'
+        : outcome.queued
+          ? `Non salvato (${outcome.error}). È in coda su questo dispositivo e verrà ritentato.`
+          : `Non salvato: ${outcome.error}`;
+      renderDrillResult(resultHost, session, saveText);
+      return outcome;
     },
     onEnd: ({ diagnostics } = {}) => {
       if (diagnostics) {
@@ -260,11 +335,14 @@ async function renderPage(athlete) {
       railings: data.get('railings') === 'on',
       beamWidthCm: data.get('beamWidthCm'),
       plankThicknessCm: data.get('plankThicknessCm'),
+      drill: String(data.get('drill')),
+      disturbance: String(data.get('disturbance')),
     });
   }
 
   form.addEventListener('change', () => {
     const next = readForm();
+    root.querySelector('#vr-drill-description').textContent = DRILLS[next.drill].description;
     storeSettings(next);
     trainer.configure(next);
   });

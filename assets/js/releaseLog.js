@@ -1,5 +1,16 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.21',
+    date: '2026-12-21',
+    title: 'VR Lab · Altezza: esercizi sotto paura',
+    details: [
+      'Sulla trave in quota si può ora fare un esercizio: «Bersagli rapidi», «Mano giusta» (giallo sinistra, viola destra) o «Campo minato» (cubi da disinnescare prima che diventino rossi).',
+      'Disturbi a sorpresa per aumentare la paura: raffiche di vento con polvere, scricchiolii e vibrazioni della trave, un uccello che passa vicino alla testa, un bullone che cade nel vuoto.',
+      'Il riepilogo confronta le risposte a riposo con quelle subito dopo un disturbo («costo della paura») e misura quanto oscilla la testa.',
+      'Ogni esercizio completato si salva nello storico «Altezza» del modulo VR Lab.',
+    ],
+  },
+  {
     version: '1.3.20',
     date: '2026-12-21',
     title: 'VR Lab: nuovo esercizio «Lampo»',

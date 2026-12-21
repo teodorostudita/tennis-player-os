@@ -308,9 +308,16 @@ export function buildHeightScene() {
 
   function disposeGroup(group) {
     for (const child of [...group.children]) {
-      child.geometry?.dispose();
+      child.traverse(node => node.geometry?.dispose());
       group.remove(child);
     }
+  }
+
+  // Trave, bulloni, striscia e ringhiere in un gruppo unico: i disturbi
+  // («scricchiolio») lo fanno vibrare di pochi millimetri. La camera non si muove.
+  let beamGroup = null;
+  function setBeamOffset(y) {
+    if (beamGroup) beamGroup.position.y = y;
   }
 
   let current = null;
@@ -324,15 +331,17 @@ export function buildHeightScene() {
     const farZ = startZ - span;
     disposeGroup(layoutGroup);
     disposeGroup(footprintGroup);
+    beamGroup = new THREE.Group();
+    layoutGroup.add(beamGroup);
 
     const beam = new THREE.Mesh(beamGeometry(beamWidth, span + 0.4, topY), materials.steel);
     beam.position.z = startZ - span / 2;
-    layoutGroup.add(beam);
+    beamGroup.add(beam);
 
     // Fine dell'asse reale: oltre c'è il pavimento, non la trave.
     const stripe = new THREE.Mesh(new THREE.PlaneGeometry(beamWidth, 0.12).rotateX(-Math.PI / 2), materials.stripe);
     stripe.position.set(0, topY + 0.002, endZ + 0.06);
-    layoutGroup.add(stripe);
+    beamGroup.add(stripe);
 
     const bolts = boltMatrices(beamWidth, span, topY);
     const boltMesh = new THREE.InstancedMesh(
@@ -340,12 +349,12 @@ export function buildHeightScene() {
     );
     bolts.forEach((m, i) => boltMesh.setMatrixAt(i, m));
     boltMesh.position.z = startZ;
-    layoutGroup.add(boltMesh);
+    beamGroup.add(boltMesh);
 
     if (railings) {
       const rail = new THREE.Mesh(railingGeometry(Math.max(0.45, beamWidth / 2 + 0.3), span, topY), materials.railing);
       rail.position.z = startZ;
-      layoutGroup.add(rail);
+      beamGroup.add(rail);
     }
 
     // Grattacielo di partenza (dietro) e di arrivo (davanti).
@@ -382,5 +391,5 @@ export function buildHeightScene() {
   }
 
   setWorld('neutral');
-  return { scene, setLayout, setWorld, get layout() { return current; } };
+  return { scene, setLayout, setWorld, setBeamOffset, heightWorld, get layout() { return current; } };
 }
