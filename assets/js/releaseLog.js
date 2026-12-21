@@ -1,5 +1,16 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.22',
+    date: '2026-12-21',
+    title: 'VR Lab: nuova plancia e albo dei record',
+    details: [
+      'Il modulo VR Lab ha una nuova grafica: ogni esercizio ha la sua scheda con record, ultima serie e andamento, e si avvia con un tocco.',
+      'Albo dei record: il migliore risultato per esercizio e variante, con data. Le serie interrotte non contano.',
+      'Diario degli allenamenti con le ultime serie giorno per giorno e storico dettagliato con grafico per ogni esercizio.',
+      'Lo storico dei punteggi è stato azzerato: i record ripartono dai prossimi allenamenti (le vecchie serie restano archiviate).',
+    ],
+  },
+  {
     version: '1.3.21',
     date: '2026-12-21',
     title: 'VR Lab · Altezza: esercizi sotto paura',

@@ -1,11 +1,12 @@
 import { moduleTitle } from '../data/schema.js?v=1.2.6';
 import { canWriteModule, getCurrentAccess } from '../cloud/access.js?v=1.2.24';
 import {
+  OPPONENT_DRILL_KEY,
   deleteVrSession,
   flushPendingVrSessions,
   loadVrSessions,
   pendingVrSessionCount,
-} from '../cloud/vrTrainingCloud.js?v=1.3.7';
+} from '../cloud/vrTrainingCloud.js?v=1.3.22';
 import { showInAppAlert, showInAppConfirm } from '../ui/inAppMessages.js?v=1.2.6';
 import { DIFFICULTIES, SHOTS, SHOT_TYPES } from '../vr/physicsConfig.js?v=1.3.7';
 import { OCCLUSION_MODES } from '../vr/occlusion.js?v=1.3.7';
@@ -13,6 +14,11 @@ import { RISING_DIFFICULTIES, RISING_DRILL_KEY } from '../vr/rising/risingDrill.
 import { DISTURBANCE_LEVELS, DRILLS as HEIGHT_DRILLS, HEIGHT_DRILL_KEY } from '../vr/height/drillCatalog.js?v=1.3.21';
 import { FLASH_DRILL_KEY } from '../vr/neuro/flashDrill.js?v=1.3.20';
 import { FIELDS } from '../vr/neuro/targetEngine.js?v=1.3.20';
+
+// Modulo 13 · VR Lab (v1.3.22): plancia degli esercizi, albo dei record per
+// esercizio e variante, diario delle serie e storico dettagliato per esercizio.
+// I record si calcolano dalle serie del ciclo in corso (vedi loadVrSessions):
+// valgono solo le serie complete, confrontate dentro la stessa variante.
 
 function escapeHtml(value = '') {
   return String(value)
@@ -30,13 +36,403 @@ function vrUrl(athleteId, page = './vr.html') {
   return url.toString();
 }
 
-function occlusionText(occlusion) {
-  return OCCLUSION_MODES[occlusion?.mode]?.short || '—';
+function num(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
 }
 
-function shotErrorText(summary, type) {
-  const stats = summary?.byShotType?.[type];
-  return stats ? `${Math.round(stats.meanErrorCm)} cm <small>(${stats.count})</small>` : '—';
+function signedScore(value) {
+  if (value == null) return '—';
+  const n = Math.round(value);
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+}
+
+function ms(value) {
+  return value == null ? '—' : `${Math.round(value)} ms`;
+}
+
+function seconds(msValue) {
+  return msValue == null ? '—' : `${(msValue / 1000).toFixed(2).replace('.', ',')} s`;
+}
+
+// --- Esercizi ------------------------------------------------------------
+
+const ICONS = {
+  read: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24s7-12 20-12 20 12 20 12-7 12-20 12S4 24 4 24Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6" fill="currentColor"/><path d="M36 36l6 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  rising: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 40h40" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M6 14c6 0 10 26 14 26s6-18 12-18 8 8 10 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 5"/><circle cx="31" cy="22" r="5" fill="currentColor"/></svg>',
+  flash: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 4 9 28h13l-3 16 20-26H26l1-14Z" fill="currentColor"/></svg>',
+  height: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 44V12h10v32M33 44V6h10v38" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="14" r="3" fill="currentColor"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm-4 1h4v3a3 3 0 0 1-3 3H3V4Zm18 0h-4v3a3 3 0 0 0 3 3h1V4ZM10 14h4v3h3v3H7v-3h3v-3Z" fill="currentColor"/></svg>',
+};
+
+const DRILL_VIEWS = [
+  {
+    id: 'read',
+    key: OPPONENT_DRILL_KEY,
+    name: 'Lettura del colpo',
+    tag: 'Anticipazione',
+    accent: '#4f8cff',
+    page: './vr.html',
+    blurb: 'Un avversario animato gioca dritti in topspin, slice o piatto: indica col controller dove rimbalzerà la palla, anche leggendo solo il gesto.',
+    setup: 'In piedi · 2 m dietro la linea di fondo',
+    metricLabel: 'Errore medio',
+    better: 'low',
+    unit: 'cm',
+    value: s => num(s.mean_error_cm),
+    format: v => `${Math.round(v)} cm`,
+    variant: s => `Occlusione ${OCCLUSION_MODES[s.settings?.occlusion?.mode]?.short || '—'}`,
+  },
+  {
+    id: 'rising',
+    key: RISING_DRILL_KEY,
+    name: 'Palla in salita',
+    tag: 'Tempo d’impatto',
+    accent: '#ffb547',
+    page: './vr-anticipo.html',
+    blurb: 'Il lanciapalle manda una palla alta e lenta: avanza e toccala poco prima dell’apice. +100 al tempo ideale, 0 all’apice, negativo in discesa.',
+    setup: 'In piedi · 2,5–3 m liberi in avanti',
+    metricLabel: 'Punteggio medio',
+    better: 'high',
+    unit: 'pt',
+    value: s => num(s.summary?.meanScore),
+    format: v => signedScore(v),
+    variant: s => `Difficoltà ${RISING_DIFFICULTIES[s.settings?.difficulty]?.label || '—'}`,
+  },
+  {
+    id: 'flash',
+    key: FLASH_DRILL_KEY,
+    name: 'Lampo',
+    tag: 'Neuro · reazione',
+    accent: '#b57cff',
+    page: './vr-lampo.html',
+    blurb: 'Mani unite al petto; dopo un’attesa casuale si accende un bersaglio a portata di braccio. Misura il tempo di reazione: latenza più movimento.',
+    setup: 'Da fermi · in piedi o seduti',
+    metricLabel: 'Tempo mediano',
+    better: 'low',
+    unit: 'ms',
+    value: s => num(s.summary?.medianRtMs),
+    format: v => ms(v),
+    variant: s => `Campo ${FIELDS[s.settings?.field]?.label || '—'}`,
+  },
+  {
+    id: 'height',
+    key: HEIGHT_DRILL_KEY,
+    name: 'Altezza',
+    tag: 'Sotto pressione',
+    accent: '#3fd6a0',
+    page: './vr-altezza.html',
+    blurb: 'Trave d’acciaio tra due grattacieli, allineata a un’asse reale sul pavimento: bersagli da colpire mentre vento e scricchiolii mettono alla prova.',
+    setup: 'Si parte seduti e a quota bassa',
+    metricLabel: 'Tempo medio',
+    better: 'low',
+    unit: 'ms',
+    value: s => num(s.summary?.meanRtMs),
+    format: v => seconds(v),
+    variant: s => HEIGHT_DRILLS[s.settings?.drill]?.label || 'Esercizio',
+  },
+];
+
+function isBetter(view, a, b) {
+  return view.better === 'low' ? a < b : a > b;
+}
+
+function isValid(view, session) {
+  return !session.summary?.interrupted && view.value(session) != null;
+}
+
+// Arricchisce le serie (più recente prima) con il record di variante:
+// recordKind 'first' = primo riferimento, 'improved' = record migliorato.
+function analyze(view, sessions) {
+  const chronological = [...sessions].sort((a, b) => new Date(a.completed_at) - new Date(b.completed_at));
+  const records = new Map();
+  for (const session of chronological) {
+    session.view = view;
+    session.variantLabel = view.variant(session);
+    session.metric = view.value(session);
+    session.recordKind = null;
+    if (!isValid(view, session)) continue;
+    const current = records.get(session.variantLabel);
+    if (!current) {
+      session.recordKind = 'first';
+      records.set(session.variantLabel, { variant: session.variantLabel, value: session.metric, date: session.completed_at, count: 1 });
+    } else {
+      current.count += 1;
+      if (isBetter(view, session.metric, current.value)) {
+        session.recordKind = 'improved';
+        Object.assign(current, { value: session.metric, date: session.completed_at });
+      }
+    }
+  }
+  return {
+    view,
+    sessions,
+    chronological,
+    records: [...records.values()].sort((a, b) => b.count - a.count),
+    recordFor: label => records.get(label) || null,
+  };
+}
+
+// --- Date ------------------------------------------------------------------
+
+function formatDate(value) {
+  return new Date(value).toLocaleString('it-IT', {
+    day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit',
+  });
+}
+
+function shortDate(value) {
+  return new Date(value).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+}
+
+function dayKey(value) {
+  const d = new Date(value);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function daysAgo(value) {
+  const start = date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((start(new Date()) - start(new Date(value))) / 86400000);
+}
+
+function relativeDay(value) {
+  const days = daysAgo(value);
+  if (days <= 0) return 'Oggi';
+  if (days === 1) return 'Ieri';
+  if (days < 7) return `${days} giorni fa`;
+  return shortDate(value);
+}
+
+function dayHeading(value) {
+  const days = daysAgo(value);
+  const label = new Date(value).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (days <= 0) return `Oggi · ${label}`;
+  if (days === 1) return `Ieri · ${label}`;
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+// --- Grafici -------------------------------------------------------------
+
+// Normalizza i valori in modo che "in alto" sia sempre meglio.
+function scaleY(view, values, top, bottom) {
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (view.id === 'rising') { min = Math.min(min, -20); max = Math.max(max, 100); }
+  const span = max - min || 1;
+  min -= span * 0.12;
+  max += span * 0.12;
+  return v => {
+    const t = (v - min) / (max - min);
+    const k = view.better === 'low' ? t : 1 - t;
+    return top + k * (bottom - top);
+  };
+}
+
+function sparkline(view, analysis) {
+  const points = analysis.chronological.filter(s => isValid(view, s)).slice(-12);
+  if (points.length < 2) return '<div class="vrx-spark vrx-spark-empty" aria-hidden="true"></div>';
+  const values = points.map(s => s.metric);
+  const w = 160;
+  const h = 44;
+  const x = i => 4 + (i * (w - 8)) / (points.length - 1);
+  const y = scaleY(view, values, 4, h - 4);
+  const line = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  return `
+    <svg class="vrx-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+      <path d="${line} L${x(values.length - 1).toFixed(1)},${h} L${x(0).toFixed(1)},${h} Z" fill="var(--accent)" opacity=".16"/>
+      <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <circle cx="${x(values.length - 1).toFixed(1)}" cy="${y(values.at(-1)).toFixed(1)}" r="3.4" fill="var(--accent)"/>
+    </svg>`;
+}
+
+function trendChart(view, analysis) {
+  const points = analysis.chronological.filter(s => isValid(view, s));
+  if (points.length < 2) {
+    return `<div class="vrx-chart-empty">Il grafico si disegna dalla seconda serie completa di ${escapeHtml(view.name)}.</div>`;
+  }
+  const values = points.map(s => s.metric);
+  const w = 720;
+  const h = 200;
+  const padX = 18;
+  const x = i => padX + (i * (w - 2 * padX)) / (points.length - 1);
+  const y = scaleY(view, values, 18, h - 22);
+  const line = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const gradientId = `vrx-grad-${view.id}`;
+  const zero = view.id === 'rising'
+    ? `<line x1="0" x2="${w}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="vrx-chart-zero"/>`
+    : '';
+  return `
+    <figure class="vrx-chart" style="--accent:${view.accent}">
+      <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img"
+        aria-label="${escapeHtml(`${view.metricLabel}: da ${view.format(values[0])} a ${view.format(values.at(-1))}`)}">
+        <defs>
+          <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="${view.accent}" stop-opacity=".38"/>
+            <stop offset="1" stop-color="${view.accent}" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        ${[0.25, 0.5, 0.75].map(t => `<line x1="0" x2="${w}" y1="${(h * t).toFixed(1)}" y2="${(h * t).toFixed(1)}" class="vrx-chart-grid"/>`).join('')}
+        ${zero}
+        <path d="${line} L${x(values.length - 1).toFixed(1)},${h} L${x(0).toFixed(1)},${h} Z" fill="url(#${gradientId})"/>
+        <path d="${line}" fill="none" stroke="${view.accent}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        ${points.map((s, i) => `
+          <circle cx="${x(i).toFixed(1)}" cy="${y(s.metric).toFixed(1)}" r="${s.recordKind === 'improved' ? 6 : 4}"
+            class="${s.recordKind === 'improved' ? 'vrx-dot-record' : 'vrx-dot'}" vector-effect="non-scaling-stroke">
+            <title>${escapeHtml(`${shortDate(s.completed_at)} · ${s.variantLabel} · ${view.format(s.metric)}${s.recordKind === 'improved' ? ' · record' : ''}`)}</title>
+          </circle>`).join('')}
+      </svg>
+      <figcaption>${escapeHtml(view.metricLabel)} per serie completa, dalla più vecchia alla più recente · in alto è meglio · <span class="vrx-legend-record"></span> record migliorato</figcaption>
+    </figure>`;
+}
+
+// --- Plancia --------------------------------------------------------------
+
+function heroMarkup(analyses) {
+  const all = analyses.flatMap(a => a.sessions);
+  const last = all.reduce((acc, s) => (!acc || new Date(s.completed_at) > new Date(acc.completed_at) ? s : acc), null);
+  const week = all.filter(s => daysAgo(s.completed_at) < 7).length;
+  const records = analyses.reduce((n, a) => n + a.records.length, 0);
+  const stat = (label, value, hint = '') => `
+    <div class="vrx-stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</div>`;
+  return `
+    ${stat('Serie nel ciclo', String(all.length), all.length ? '' : 'storico azzerato')}
+    ${stat('Ultimo allenamento', last ? relativeDay(last.completed_at) : '—', last ? last.view.name : 'ancora nessuno')}
+    ${stat('Ultimi 7 giorni', String(week), 'serie completate o interrotte')}
+    ${stat('Record attivi', String(records), records ? 'per esercizio e variante' : 'da conquistare')}`;
+}
+
+function drillCardMarkup(view, analysis, url, canLaunch) {
+  const last = analysis.sessions[0] || null;
+  const record = last ? analysis.recordFor(last.variantLabel) : analysis.records[0] || null;
+  let lastLine = '<span class="vrx-card-muted">Nessuna serie nel ciclo</span>';
+  if (last) {
+    let delta = '';
+    if (last.recordKind === 'improved') delta = '<em class="vrx-pill vrx-pill-gold">Nuovo record</em>';
+    else if (last.recordKind === 'first') delta = '<em class="vrx-pill">Primo riferimento</em>';
+    else if (last.metric != null && record) {
+      const diff = Math.abs(last.metric - record.value);
+      const shown = view.unit === 'ms' && view.id === 'height' ? seconds(diff) : `${Math.round(diff)} ${view.unit}`;
+      delta = `<em class="vrx-pill vrx-pill-soft">${escapeHtml(shown)} dal record</em>`;
+    } else if (last.summary?.interrupted) delta = '<em class="vrx-pill vrx-pill-soft">Interrotta</em>';
+    lastLine = `<strong>${escapeHtml(last.metric == null ? '—' : view.format(last.metric))}</strong> ${delta}`;
+  }
+  return `
+    <article class="vrx-card" style="--accent:${view.accent}">
+      <header class="vrx-card-head">
+        <span class="vrx-icon">${ICONS[view.id]}</span>
+        <div>
+          <span class="vrx-tag">${escapeHtml(view.tag)}</span>
+          <h4>${escapeHtml(view.name)}</h4>
+        </div>
+      </header>
+      <p class="vrx-card-blurb">${escapeHtml(view.blurb)}</p>
+      <div class="vrx-card-metrics">
+        <div class="vrx-record">
+          <span>${ICONS.trophy} Record</span>
+          <strong>${record ? escapeHtml(view.format(record.value)) : '—'}</strong>
+          <small>${record ? `${escapeHtml(record.variant)}<br>${escapeHtml(shortDate(record.date))} · su ${record.count} serie` : 'La prima serie completa lo stabilisce'}</small>
+        </div>
+        <div class="vrx-last">
+          <span>Ultima${last ? ` · ${escapeHtml(relativeDay(last.completed_at))}` : ''}</span>
+          <div>${lastLine}</div>
+          ${sparkline(view, analysis)}
+        </div>
+      </div>
+      <footer class="vrx-card-foot">
+        <span class="vrx-card-muted">${escapeHtml(view.setup)}</span>
+        ${canLaunch
+          ? `<a class="vrx-launch" href="${escapeHtml(url)}">Avvia <span aria-hidden="true">→</span></a>`
+          : '<span class="vrx-card-muted">Serve il permesso di scrittura</span>'}
+      </footer>
+    </article>`;
+}
+
+function cardSkeleton(view) {
+  return `
+    <article class="vrx-card vrx-card-loading" style="--accent:${view.accent}">
+      <header class="vrx-card-head">
+        <span class="vrx-icon">${ICONS[view.id]}</span>
+        <div><span class="vrx-tag">${escapeHtml(view.tag)}</span><h4>${escapeHtml(view.name)}</h4></div>
+      </header>
+      <p class="vrx-card-blurb">${escapeHtml(view.blurb)}</p>
+      <div class="vrx-shimmer"></div>
+    </article>`;
+}
+
+function recordsBoardMarkup(analyses) {
+  if (!analyses.some(a => a.records.length)) {
+    return `
+      <div class="vrx-empty">
+        <span class="vrx-empty-icon">${ICONS.trophy}</span>
+        <div>
+          <strong>L’albo è pulito: si riparte da zero.</strong>
+          <p>Ogni esercizio tiene un record per variante (occlusione, difficoltà, campo, tipo di prova). La prima serie completa fissa il riferimento, le successive lo migliorano. Le serie interrotte non contano.</p>
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="vrx-board">
+      ${analyses.map(({ view, records }) => `
+        <section class="vrx-board-col" style="--accent:${view.accent}">
+          <h5><span class="vrx-icon vrx-icon-sm">${ICONS[view.id]}</span>${escapeHtml(view.name)}</h5>
+          ${records.length
+            ? `<ul>${records.map(r => `
+                <li>
+                  <span>${escapeHtml(r.variant)}</span>
+                  <strong>${escapeHtml(view.format(r.value))}</strong>
+                  <small>${escapeHtml(shortDate(r.date))} · su ${r.count} serie</small>
+                </li>`).join('')}</ul>`
+            : '<p class="vrx-card-muted">Nessun record ancora.</p>'}
+        </section>`).join('')}
+    </div>`;
+}
+
+function diaryMarkup(analyses) {
+  const items = analyses.flatMap(a => a.sessions)
+    .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at))
+    .slice(0, 20);
+  if (!items.length) {
+    return '<p class="vrx-card-muted">Il diario si riempie con le prossime serie: ogni allenamento compare qui con data, variante e risultato.</p>';
+  }
+  const groups = [];
+  for (const item of items) {
+    const key = dayKey(item.completed_at);
+    if (groups.at(-1)?.key !== key) groups.push({ key, date: item.completed_at, items: [] });
+    groups.at(-1).items.push(item);
+  }
+  return groups.map(group => `
+    <div class="vrx-day">
+      <h5>${escapeHtml(dayHeading(group.date))}</h5>
+      <ul>
+        ${group.items.map(s => `
+          <li style="--accent:${s.view.accent}">
+            <span class="vrx-dot-icon">${ICONS[s.view.id]}</span>
+            <div class="vrx-diary-main">
+              <strong>${escapeHtml(s.view.name)}</strong>
+              <small>${escapeHtml(new Date(s.completed_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }))} · ${escapeHtml(s.variantLabel)} · ${s.trial_count} prove${s.summary?.interrupted ? ' · interrotta' : ''}</small>
+            </div>
+            <div class="vrx-diary-value">
+              <strong>${escapeHtml(s.metric == null ? '—' : s.view.format(s.metric))}</strong>
+              ${s.recordKind === 'improved' ? `<em class="vrx-pill vrx-pill-gold">${ICONS.trophy} Record</em>` : ''}
+              ${s.recordKind === 'first' ? '<em class="vrx-pill">Riferimento</em>' : ''}
+            </div>
+          </li>`).join('')}
+      </ul>
+    </div>`).join('');
+}
+
+// --- Tabelle dettagliate (una per esercizio) ---------------------------------
+
+function interruptedNote(s) {
+  return s.summary?.interrupted ? ` <small title="Serie interrotta">/${s.summary.plannedTrialCount ?? ''} interrotta</small>` : '';
+}
+
+function deleteCell(s, canDelete) {
+  return canDelete ? `<td><button type="button" data-vr-delete="${escapeHtml(s.id)}" aria-label="Elimina serie">✕</button></td>` : '';
+}
+
+function recordCell(s) {
+  return s.recordKind === 'improved' ? ` <span class="vrx-table-record" title="Record migliorato">${ICONS.trophy}</span>` : '';
 }
 
 function signed(cm, positive, negative) {
@@ -45,397 +441,253 @@ function signed(cm, positive, negative) {
   return cm > 0 ? `${Math.round(cm)} ${positive}` : `${Math.round(-cm)} ${negative}`;
 }
 
-function formatDate(value) {
-  return new Date(value).toLocaleString('it-IT', {
-    day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit',
-  });
-}
-
-function trendSvg(sessions) {
-  const points = [...sessions].reverse().filter(s => s.mean_error_cm != null);
-  if (points.length < 2) {
-    return '<p class="vr-muted">Il grafico compare dopo almeno due serie.</p>';
-  }
-  const values = points.map(s => Number(s.mean_error_cm));
-  const max = Math.max(...values) * 1.1;
-  const w = 600;
-  const h = 120;
-  const pad = 8;
-  const x = i => pad + (i * (w - 2 * pad)) / (points.length - 1);
-  const y = v => h - pad - (v / max) * (h - 2 * pad);
-  const path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  return `
-    <svg class="vr-lab-trend" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img"
-      aria-label="Andamento dell'errore medio: da ${Math.round(values[0])} a ${Math.round(values.at(-1))} cm">
-      <path d="${path}" fill="none" stroke="#2b5c9e" stroke-width="2.5" vector-effect="non-scaling-stroke" />
-      ${values.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="#2b5c9e" vector-effect="non-scaling-stroke"><title>${Math.round(v)} cm</title></circle>`).join('')}
-    </svg>
-    <p class="vr-muted">Errore medio per serie (cm), dalla più vecchia alla più recente. Più in basso è meglio.</p>
-  `;
-}
-
-function historyMarkup(sessions, canDelete) {
-  if (!sessions.length) {
-    return '<p class="vr-muted">Nessuna sessione registrata. Avvia la prima serie dal Meta Quest.</p>';
-  }
-  return `
-    ${trendSvg(sessions)}
-    <table class="vr-lab-table">
-      <thead>
-        <tr>
-          <th>Data</th>
-          <th>Lanci</th>
-          <th class="hide-mobile">Occlusione</th>
-          <th class="hide-mobile">Difficoltà</th>
-          <th>Medio</th>
-          ${SHOT_TYPES.map(type => `<th class="hide-mobile">${escapeHtml(SHOTS[type].label)}</th>`).join('')}
-          <th class="hide-mobile">Mediano</th>
-          <th class="hide-mobile">Tendenza</th>
-          ${canDelete ? '<th></th>' : ''}
-        </tr>
-      </thead>
-      <tbody>
-        ${sessions.map(s => `
-          <tr>
-            <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
-            <td class="num">${s.trial_count}${s.summary?.interrupted ? ` <small title="Serie interrotta">/${s.summary.plannedTrialCount ?? ''} interrotta</small>` : ''}</td>
-            <td class="hide-mobile">${escapeHtml(occlusionText(s.settings?.occlusion))}</td>
-            <td class="hide-mobile">${escapeHtml(DIFFICULTIES[s.settings?.difficulty]?.label || '—')}</td>
-            <td class="num"><strong>${s.mean_error_cm == null ? '—' : `${Math.round(s.mean_error_cm)} cm`}</strong></td>
-            ${SHOT_TYPES.map(type => `<td class="num hide-mobile">${shotErrorText(s.summary, type)}</td>`).join('')}
-            <td class="num hide-mobile">${s.median_error_cm == null ? '—' : `${Math.round(s.median_error_cm)} cm`}</td>
-            <td class="hide-mobile">${escapeHtml(signed(s.summary?.meanDepthBiasCm, 'cm lungo', 'cm corto'))} · ${escapeHtml(signed(s.summary?.meanLateralBiasCm, 'cm dx', 'cm sx'))}</td>
-            ${canDelete ? `<td><button type="button" data-vr-delete="${escapeHtml(s.id)}" aria-label="Elimina sessione">✕</button></td>` : ''}
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
-}
-
-function score(value) {
+function deltaText(value) {
   if (value == null) return '—';
-  const n = Math.round(value);
-  return n > 0 ? `+${n}` : `${n}`;
+  if (Math.abs(value) < 10) return 'sul tempo';
+  return value < 0 ? `${Math.round(-value)} ms prima` : `${Math.round(value)} ms dopo`;
 }
 
-function deltaText(ms) {
-  if (ms == null) return '—';
-  if (Math.abs(ms) < 10) return 'sul tempo';
-  return ms < 0 ? `${Math.round(-ms)} ms prima` : `${Math.round(ms)} ms dopo`;
-}
+const TABLES = {
+  read: {
+    head: `<th>Data</th><th>Lanci</th><th class="hide-mobile">Occlusione</th><th class="hide-mobile">Difficoltà</th><th>Medio</th>
+      ${SHOT_TYPES.map(type => `<th class="hide-mobile">${escapeHtml(SHOTS[type].label)}</th>`).join('')}
+      <th class="hide-mobile">Mediano</th><th class="hide-mobile">Tendenza</th>`,
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num">${s.trial_count}${interruptedNote(s)}</td>
+      <td class="hide-mobile">${escapeHtml(OCCLUSION_MODES[s.settings?.occlusion?.mode]?.short || '—')}</td>
+      <td class="hide-mobile">${escapeHtml(DIFFICULTIES[s.settings?.difficulty]?.label || '—')}</td>
+      <td class="num"><strong>${s.mean_error_cm == null ? '—' : `${Math.round(s.mean_error_cm)} cm`}</strong>${recordCell(s)}</td>
+      ${SHOT_TYPES.map(type => {
+        const stats = s.summary?.byShotType?.[type];
+        return `<td class="num hide-mobile">${stats ? `${Math.round(stats.meanErrorCm)} cm <small>(${stats.count})</small>` : '—'}</td>`;
+      }).join('')}
+      <td class="num hide-mobile">${s.median_error_cm == null ? '—' : `${Math.round(s.median_error_cm)} cm`}</td>
+      <td class="hide-mobile">${escapeHtml(signed(s.summary?.meanDepthBiasCm, 'cm lungo', 'cm corto'))} · ${escapeHtml(signed(s.summary?.meanLateralBiasCm, 'cm dx', 'cm sx'))}</td>`,
+    note: 'Errore medio tra punto indicato e rimbalzo reale, anche per tipo di colpo. Tendenza: dove cade in media la stima rispetto al rimbalzo.',
+  },
+  rising: {
+    head: '<th>Data</th><th>Palle</th><th class="hide-mobile">Difficoltà</th><th class="hide-mobile">Anticipo</th><th>Medio</th><th class="hide-mobile">Salita · apice · discesa · mancate</th><th class="hide-mobile">Scarto medio</th>',
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num">${s.trial_count}${interruptedNote(s)}</td>
+      <td class="hide-mobile">${escapeHtml(RISING_DIFFICULTIES[s.settings?.difficulty]?.label || '—')}</td>
+      <td class="num hide-mobile">${s.settings?.leadS == null ? '—' : `${String(s.settings.leadS).replace('.', ',')} s`}</td>
+      <td class="num"><strong>${signedScore(s.summary?.meanScore)}</strong>${recordCell(s)}</td>
+      <td class="num hide-mobile">${[s.summary?.rising, s.summary?.apex, s.summary?.falling, s.summary?.misses].map(v => v ?? '—').join(' · ')}</td>
+      <td class="hide-mobile">${escapeHtml(deltaText(s.summary?.meanDeltaMs))}</td>`,
+    note: 'Punteggio medio per serie (da −100 a +100) e distribuzione dei contatti.',
+  },
+  flash: {
+    head: '<th>Data</th><th>Bersagli</th><th class="hide-mobile">Campo</th><th>Mediano</th><th class="hide-mobile">Latenza · movimento</th><th class="hide-mobile">Variabilità</th><th class="hide-mobile">Mancati · anticipi · false part.</th>',
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num">${s.trial_count}${interruptedNote(s)}</td>
+      <td class="hide-mobile">${escapeHtml(FIELDS[s.settings?.field]?.label || '—')}</td>
+      <td class="num"><strong>${ms(s.summary?.medianRtMs)}</strong>${recordCell(s)}</td>
+      <td class="num hide-mobile">${ms(s.summary?.medianOnsetMs)} · ${ms(s.summary?.medianMotorMs)}</td>
+      <td class="num hide-mobile">${ms(s.summary?.iqrRtMs)}</td>
+      <td class="num hide-mobile">${[s.summary?.misses, s.summary?.anticipations, s.summary?.falseStarts].map(v => v ?? '—').join(' · ')}</td>`,
+    note: 'Tempo di reazione mediano per serie, diviso in latenza (partenza della mano) e movimento.',
+  },
+  height: {
+    head: '<th>Data</th><th>Esercizio</th><th class="hide-mobile">Quota</th><th class="hide-mobile">Disturbi</th><th>Tempo medio</th><th>Precisione</th><th class="hide-mobile">Costo della paura</th><th class="hide-mobile">Oscillazione</th>',
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td>${escapeHtml(HEIGHT_DRILLS[s.settings?.drill]?.label || '—')}</td>
+      <td class="num hide-mobile">${s.settings?.altitudeM == null ? '—' : `${s.settings.altitudeM} m`}${s.settings?.posture === 'seated' ? ' <small>seduto</small>' : ''}</td>
+      <td class="hide-mobile">${escapeHtml((DISTURBANCE_LEVELS[s.settings?.disturbance]?.label || '—').split(' · ')[0])}</td>
+      <td class="num"><strong>${seconds(s.summary?.meanRtMs)}</strong>${recordCell(s)}</td>
+      <td class="num">${s.summary?.accuracyPct == null ? '—' : `${s.summary.accuracyPct}%`}</td>
+      <td class="num hide-mobile" title="Tempo medio con disturbo meno tempo medio a riposo">${s.summary?.fearCostMs == null ? '—' : `${s.summary.fearCostMs >= 0 ? '+' : '−'}${Math.abs(s.summary.fearCostMs)} ms`}</td>
+      <td class="num hide-mobile">${s.summary?.lateralRmsCm == null ? '—' : `${String(s.summary.lateralRmsCm).replace('.', ',')} cm`}</td>`,
+    note: 'Costo della paura: quanto si rallenta nelle prove arrivate durante o subito dopo un disturbo, rispetto a quelle a riposo. Oscillazione: scarto laterale della testa.',
+  },
+};
 
-function risingTrendSvg(sessions) {
-  const points = [...sessions].reverse().filter(s => s.summary?.meanScore != null);
-  if (points.length < 2) {
-    return '<p class="vr-muted">Il grafico compare dopo almeno due serie.</p>';
-  }
-  const values = points.map(s => Number(s.summary.meanScore));
-  const w = 600;
-  const h = 120;
-  const pad = 8;
-  const x = i => pad + (i * (w - 2 * pad)) / (points.length - 1);
-  const y = v => pad + ((100 - v) / 200) * (h - 2 * pad); // da +100 (alto) a −100 (basso)
-  const path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  return `
-    <svg class="vr-lab-trend" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img"
-      aria-label="Andamento del punteggio medio: da ${score(values[0])} a ${score(values.at(-1))}">
-      <line x1="0" x2="${w}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="#9fb1c9" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
-      <path d="${path}" fill="none" stroke="#2b5c9e" stroke-width="2.5" vector-effect="non-scaling-stroke" />
-      ${values.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="#2b5c9e" vector-effect="non-scaling-stroke"><title>${score(v)}</title></circle>`).join('')}
-    </svg>
-    <p class="vr-muted">Punteggio medio per serie (da −100 a +100, tratteggio = 0), dalla più vecchia alla più recente. Più in alto è meglio.</p>
-  `;
-}
-
-function risingHistoryMarkup(sessions, canDelete) {
+function detailMarkup(analysis, canDelete) {
+  const { view, sessions } = analysis;
+  const table = TABLES[view.id];
   if (!sessions.length) {
-    return '<p class="vr-muted">Nessuna serie registrata.</p>';
+    return `<div class="vrx-chart-empty">Nessuna serie di ${escapeHtml(view.name)} nel ciclo in corso.</div>`;
   }
   return `
-    ${risingTrendSvg(sessions)}
-    <table class="vr-lab-table">
-      <thead>
-        <tr>
-          <th>Data</th>
-          <th>Palle</th>
-          <th class="hide-mobile">Difficoltà</th>
-          <th class="hide-mobile">Anticipo</th>
-          <th>Medio</th>
-          <th class="hide-mobile">Salita · apice · discesa · mancate</th>
-          <th class="hide-mobile">Scarto medio</th>
-          ${canDelete ? '<th></th>' : ''}
-        </tr>
-      </thead>
-      <tbody>
-        ${sessions.map(s => `
-          <tr>
-            <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
-            <td class="num">${s.trial_count}${s.summary?.interrupted ? ` <small title="Serie interrotta">/${s.summary.plannedTrialCount ?? ''} interrotta</small>` : ''}</td>
-            <td class="hide-mobile">${escapeHtml(RISING_DIFFICULTIES[s.settings?.difficulty]?.label || '—')}</td>
-            <td class="num hide-mobile">${s.settings?.leadS == null ? '—' : `${String(s.settings.leadS).replace('.', ',')} s`}</td>
-            <td class="num"><strong>${score(s.summary?.meanScore)}</strong></td>
-            <td class="num hide-mobile">${[s.summary?.rising, s.summary?.apex, s.summary?.falling, s.summary?.misses].map(v => v ?? '—').join(' · ')}</td>
-            <td class="hide-mobile">${escapeHtml(deltaText(s.summary?.meanDeltaMs))}</td>
-            ${canDelete ? `<td><button type="button" data-vr-delete="${escapeHtml(s.id)}" aria-label="Elimina sessione">✕</button></td>` : ''}
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+    ${trendChart(view, analysis)}
+    <div class="vrx-table-wrap">
+      <table class="vrx-table">
+        <thead><tr>${table.head}${canDelete ? '<th></th>' : ''}</tr></thead>
+        <tbody>${sessions.map(s => `<tr>${table.row(s)}${deleteCell(s, canDelete)}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <p class="vrx-note">${escapeHtml(table.note)}</p>`;
 }
 
-function ms(value) {
-  return value == null ? '—' : `${Math.round(value)} ms`;
-}
-
-function flashTrendSvg(sessions) {
-  const points = [...sessions].reverse().filter(s => s.summary?.medianRtMs != null);
-  if (points.length < 2) {
-    return '<p class="vr-muted">Il grafico compare dopo almeno due serie.</p>';
-  }
-  const values = points.map(s => Number(s.summary.medianRtMs));
-  const max = Math.max(...values) * 1.1;
-  const min = Math.min(...values) * 0.9;
-  const w = 600;
-  const h = 120;
-  const pad = 8;
-  const x = i => pad + (i * (w - 2 * pad)) / (points.length - 1);
-  const y = v => h - pad - ((v - min) / (max - min || 1)) * (h - 2 * pad);
-  const path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  return `
-    <svg class="vr-lab-trend" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img"
-      aria-label="Andamento del tempo mediano: da ${Math.round(values[0])} a ${Math.round(values.at(-1))} ms">
-      <path d="${path}" fill="none" stroke="#2b5c9e" stroke-width="2.5" vector-effect="non-scaling-stroke" />
-      ${values.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="#2b5c9e" vector-effect="non-scaling-stroke"><title>${Math.round(v)} ms</title></circle>`).join('')}
-    </svg>
-    <p class="vr-muted">Tempo di reazione mediano per serie (ms), dalla più vecchia alla più recente. Più in basso è meglio.</p>
-  `;
-}
-
-function flashHistoryMarkup(sessions, canDelete) {
-  if (!sessions.length) {
-    return '<p class="vr-muted">Nessuna serie registrata.</p>';
-  }
-  return `
-    ${flashTrendSvg(sessions)}
-    <table class="vr-lab-table">
-      <thead>
-        <tr>
-          <th>Data</th>
-          <th>Bersagli</th>
-          <th class="hide-mobile">Campo</th>
-          <th>Mediano</th>
-          <th class="hide-mobile">Latenza · movimento</th>
-          <th class="hide-mobile">Variabilità</th>
-          <th class="hide-mobile">Mancati · anticipi · false part.</th>
-          ${canDelete ? '<th></th>' : ''}
-        </tr>
-      </thead>
-      <tbody>
-        ${sessions.map(s => `
-          <tr>
-            <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
-            <td class="num">${s.trial_count}${s.summary?.interrupted ? ` <small title="Serie interrotta">/${s.summary.plannedTrialCount ?? ''} interrotta</small>` : ''}</td>
-            <td class="hide-mobile">${escapeHtml(FIELDS[s.settings?.field]?.label || '—')}</td>
-            <td class="num"><strong>${ms(s.summary?.medianRtMs)}</strong></td>
-            <td class="num hide-mobile">${ms(s.summary?.medianOnsetMs)} · ${ms(s.summary?.medianMotorMs)}</td>
-            <td class="num hide-mobile">${ms(s.summary?.iqrRtMs)}</td>
-            <td class="num hide-mobile">${[s.summary?.misses, s.summary?.anticipations, s.summary?.falseStarts].map(v => v ?? '—').join(' · ')}</td>
-            ${canDelete ? `<td><button type="button" data-vr-delete="${escapeHtml(s.id)}" aria-label="Elimina sessione">✕</button></td>` : ''}
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
-}
-
-function heightSeconds(ms) {
-  return ms == null ? '—' : `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
-}
-
-// Altezza: una riga per esercizio in quota (drill_key height_task).
-function heightHistoryMarkup(sessions, canDelete) {
-  if (!sessions.length) {
-    return '<p class="vr-muted">Nessun esercizio in quota registrato.</p>';
-  }
-  return `
-    <table class="vr-lab-table">
-      <thead>
-        <tr>
-          <th>Data</th>
-          <th>Esercizio</th>
-          <th class="hide-mobile">Quota</th>
-          <th class="hide-mobile">Disturbi</th>
-          <th>Tempo medio</th>
-          <th>Precisione</th>
-          <th class="hide-mobile">Costo della paura</th>
-          <th class="hide-mobile">Oscillazione</th>
-          ${canDelete ? '<th></th>' : ''}
-        </tr>
-      </thead>
-      <tbody>
-        ${sessions.map(s => `
-          <tr>
-            <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
-            <td>${escapeHtml(HEIGHT_DRILLS[s.settings?.drill]?.label || '—')}</td>
-            <td class="num hide-mobile">${s.settings?.altitudeM == null ? '—' : `${s.settings.altitudeM} m`}${s.settings?.posture === 'seated' ? ' <small>seduto</small>' : ''}</td>
-            <td class="hide-mobile">${escapeHtml((DISTURBANCE_LEVELS[s.settings?.disturbance]?.label || '—').split(' · ')[0])}</td>
-            <td class="num"><strong>${heightSeconds(s.summary?.meanRtMs)}</strong></td>
-            <td class="num">${s.summary?.accuracyPct == null ? '—' : `${s.summary.accuracyPct}%`}</td>
-            <td class="num hide-mobile" title="Tempo medio con disturbo meno tempo medio a riposo">${s.summary?.fearCostMs == null ? '—' : `${s.summary.fearCostMs >= 0 ? '+' : '−'}${Math.abs(s.summary.fearCostMs)} ms`}</td>
-            <td class="num hide-mobile">${s.summary?.lateralRmsCm == null ? '—' : `${String(s.summary.lateralRmsCm).replace('.', ',')} cm`}</td>
-            ${canDelete ? `<td><button type="button" data-vr-delete="${escapeHtml(s.id)}" aria-label="Elimina sessione">✕</button></td>` : ''}
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-    <p class="vr-muted">Costo della paura: quanto si rallenta nelle prove arrivate durante o subito dopo un disturbo, rispetto a quelle a riposo. Oscillazione: scarto laterale della testa durante l’esercizio.</p>
-  `;
-}
+// --- Vista ---------------------------------------------------------------
 
 export function renderVrLab({ main, title, store }) {
   const athleteId = store.getState().athlete?.id || '';
-  const url = vrUrl(athleteId);
-  const heightUrl = vrUrl(athleteId, './vr-altezza.html');
-  const risingUrl = vrUrl(athleteId, './vr-anticipo.html');
-  const flashUrl = vrUrl(athleteId, './vr-lampo.html');
+  const athlete = store.getState().athlete || {};
+  const athleteName = [athlete.firstName, athlete.lastName].filter(Boolean).join(' ').trim();
   const canLaunch = canWriteModule('vr');
   const canDelete = Boolean(getCurrentAccess().isAdmin);
+  const urls = Object.fromEntries(DRILL_VIEWS.map(view => [view.id, vrUrl(athleteId, view.page)]));
+  const moduleUrl = (() => {
+    const url = new URL('./', location.href);
+    url.search = '';
+    url.hash = '#/vr';
+    return url.toString();
+  })();
+  let activeTab = DRILL_VIEWS[0].id;
   title.textContent = moduleTitle('vr');
 
   main.innerHTML = `
-    <div class="section-head">
-      <div>
-        <h3>VR Lab</h3>
-        <p>Esercizi in realtà virtuale per Meta Quest 2/3 (Meta Quest Browser): lettura del colpo dell’avversario, anticipo sulla palla in salita, esposizione all’altezza, tempo di reazione.</p>
+    <div class="vrx">
+      <section class="vrx-hero">
+        <div class="vrx-hero-grid" aria-hidden="true"></div>
+        <div class="vrx-hero-copy">
+          <span class="vrx-eyebrow">Modulo 13 · Realtà virtuale · Meta Quest</span>
+          <h3>VR Lab</h3>
+          <p>Percezione, anticipo, reazione e controllo sotto pressione${athleteName ? ` per <strong>${escapeHtml(athleteName)}</strong>` : ''}. Ogni serie entra nel diario e, se è la migliore della sua variante, nell’albo dei record.</p>
+        </div>
+        <div class="vrx-stats" id="vrx-stats">
+          ${heroMarkup(DRILL_VIEWS.map(view => analyze(view, [])))}
+        </div>
+      </section>
+
+      <p class="vrx-pending" id="vr-lab-pending" hidden></p>
+
+      <div class="vrx-section-head">
+        <h4>Esercizi</h4>
+        <span>Scegli una serie e avviala dal visore</span>
       </div>
-    </div>
+      <section class="vrx-cards" id="vrx-cards">
+        ${DRILL_VIEWS.map(cardSkeleton).join('')}
+      </section>
 
-    <section class="vr-lab-grid">
-      <article class="panel">
-        <div class="panel-header"><h3>Lettura del colpo</h3><p>Un avversario animato gioca un dritto in topspin, slice o piatto: l’atleta indica con il controller dove rimbalzerà la palla, anche leggendo solo il gesto.</p></div>
-        <div class="panel-body vr-lab-launch">
-          ${canLaunch
-            ? `<a class="button button-primary" href="${escapeHtml(url)}">Apri VR Lab →</a>`
-            : '<p class="vr-notice">Serve il permesso di scrittura sul modulo per avviare una serie.</p>'}
-          <ol class="vr-muted">
-            <li>Sul visore apri <strong>Meta Quest Browser</strong> ed entra in Tennis Player OS con lo stesso account.</li>
-            <li>Apri questo modulo e tocca <strong>Apri VR Lab</strong>, oppure digita l’indirizzo qui sotto.</li>
-            <li>Mettiti in piedi guardando verso la rete e premi <strong>Entra in VR</strong>: sarai 2 m dietro il centro della linea di fondo.</li>
-          </ol>
-          <div class="vr-lab-url">
-            <code>${escapeHtml(url)}</code>
-            <button class="button button-ghost" type="button" data-vr-copy>Copia</button>
+      <div class="vrx-columns">
+        <section class="vrx-panel">
+          <div class="vrx-section-head">
+            <h4>${ICONS.trophy} Albo dei record</h4>
+            <span>Il migliore per esercizio e variante</span>
           </div>
-          <p class="vr-muted" id="vr-lab-pending" hidden></p>
+          <div id="vrx-board"><div class="vrx-shimmer"></div></div>
+        </section>
+        <section class="vrx-panel">
+          <div class="vrx-section-head">
+            <h4>Diario degli allenamenti</h4>
+            <span>Le ultime 20 serie</span>
+          </div>
+          <div class="vrx-diary" id="vrx-diary"><div class="vrx-shimmer"></div></div>
+        </section>
+      </div>
+
+      <section class="vrx-panel">
+        <div class="vrx-section-head">
+          <h4>Storico per esercizio</h4>
+          <div class="vrx-tabs" role="tablist">
+            ${DRILL_VIEWS.map(view => `
+              <button type="button" role="tab" style="--accent:${view.accent}" data-vrx-tab="${view.id}"
+                aria-selected="${view.id === activeTab}">${escapeHtml(view.name)}</button>`).join('')}
+          </div>
         </div>
-      </article>
+        <div id="vrx-detail"><div class="vrx-shimmer"></div></div>
+      </section>
 
-      <article class="panel">
-        <div class="panel-header"><h3>Altezza</h3><p>Prestazione sotto paura · esposizione al vuoto</p></div>
-        <div class="panel-body vr-lab-launch">
-          <p class="vr-muted">Trave d’acciaio tra due grattacieli, allineata a un’asse reale sul pavimento. Si comincia da seduti e a quota bassa; il grip riporta sempre a terra.</p>
-          ${canLaunch
-            ? `<a class="button button-primary" href="${escapeHtml(heightUrl)}">Apri Altezza →</a>`
-            : '<p class="vr-notice">Serve il permesso di scrittura sul modulo.</p>'}
-          <div id="vr-lab-height-history"><p class="vr-muted">Caricamento…</p></div>
+      <details class="vrx-panel vrx-guide">
+        <summary>Come iniziare sul visore</summary>
+        <ol>
+          <li>Sul Meta Quest apri <strong>Meta Quest Browser</strong> ed entra in Tennis Player OS con lo stesso account.</li>
+          <li>Apri questo modulo e tocca <strong>Avvia</strong> sull’esercizio, oppure digita l’indirizzo qui sotto.</li>
+          <li>Libera lo spazio indicato sulla scheda e premi <strong>Entra in VR</strong>.</li>
+        </ol>
+        <div class="vrx-url">
+          <code>${escapeHtml(moduleUrl)}</code>
+          <button class="button button-ghost" type="button" data-vr-copy>Copia</button>
         </div>
-      </article>
-
-      <article class="panel">
-        <div class="panel-header"><h3>Palla in salita</h3><p>Anticipo · movimento in avanti · tempo di impatto</p></div>
-        <div class="panel-body vr-lab-launch">
-          <p class="vr-muted">Un lanciapalle oltre la rete manda una palla alta e lenta. L’atleta avanza dalla linea di fondo e la tocca con il controller poco prima dell’apice del rimbalzo: +100 al tempo ideale, 0 all’apice, negativo in discesa. Servono 2,5–3 m liberi in avanti.</p>
-          ${canLaunch
-            ? `<a class="button button-primary" href="${escapeHtml(risingUrl)}">Apri Palla in salita →</a>`
-            : '<p class="vr-notice">Serve il permesso di scrittura sul modulo.</p>'}
-        </div>
-      </article>
-
-      <article class="panel">
-        <div class="panel-header"><h3>Lampo</h3><p>Neuro · tempo di reazione semplice</p></div>
-        <div class="panel-body vr-lab-launch">
-          <p class="vr-muted">Mani unite davanti al petto; dopo un’attesa casuale si accende un bersaglio a portata di braccio da toccare il prima possibile. Misura il tempo di reazione, diviso in latenza e movimento. Si fa da fermi.</p>
-          ${canLaunch
-            ? `<a class="button button-primary" href="${escapeHtml(flashUrl)}">Apri Lampo →</a>`
-            : '<p class="vr-notice">Serve il permesso di scrittura sul modulo.</p>'}
-        </div>
-      </article>
-
-      <article class="panel vr-lab-wide">
-        <div class="panel-header"><h3>Storico · Lettura del colpo</h3><p>Errore medio tra punto indicato e rimbalzo reale, anche per tipo di colpo.</p></div>
-        <div class="panel-body" id="vr-lab-history"><p class="vr-muted">Caricamento…</p></div>
-      </article>
-
-      <article class="panel vr-lab-wide">
-        <div class="panel-header"><h3>Storico · Palla in salita</h3><p>Punteggio medio per serie e distribuzione dei contatti.</p></div>
-        <div class="panel-body" id="vr-lab-rising-history"><p class="vr-muted">Caricamento…</p></div>
-      </article>
-
-      <article class="panel vr-lab-wide">
-        <div class="panel-header"><h3>Storico · Lampo</h3><p>Tempo di reazione mediano per serie, latenza e movimento.</p></div>
-        <div class="panel-body" id="vr-lab-flash-history"><p class="vr-muted">Caricamento…</p></div>
-      </article>
-    </section>
+      </details>
+    </div>
   `;
 
   main.querySelector('[data-vr-copy]')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
     try {
-      await navigator.clipboard.writeText(url);
-      event.currentTarget.textContent = 'Copiato';
+      await navigator.clipboard.writeText(moduleUrl);
+      button.textContent = 'Copiato';
     } catch (_) {
-      void showInAppAlert(url, { title: 'Indirizzo VR Lab' });
+      void showInAppAlert(moduleUrl, { title: 'Indirizzo di Tennis Player OS' });
     }
   });
 
-  const historyHost = main.querySelector('#vr-lab-history');
-  const risingHost = main.querySelector('#vr-lab-rising-history');
-  const heightHost = main.querySelector('#vr-lab-height-history');
-  const flashHost = main.querySelector('#vr-lab-flash-history');
+  const root = main.querySelector('.vrx');
+  const detailHost = main.querySelector('#vrx-detail');
+  let analyses = [];
+
+  function renderDetail() {
+    const analysis = analyses.find(a => a.view.id === activeTab);
+    main.querySelectorAll('[data-vrx-tab]').forEach(button => {
+      button.setAttribute('aria-selected', String(button.dataset.vrxTab === activeTab));
+    });
+    if (!analysis) return;
+    detailHost.innerHTML = detailMarkup(analysis, canDelete);
+    detailHost.querySelectorAll('[data-vr-delete]').forEach(button => {
+      button.addEventListener('click', async () => {
+        const confirmed = await showInAppConfirm('La serie VR verrà eliminata definitivamente.', {
+          title: 'Eliminare la serie?',
+          confirmLabel: 'Elimina',
+          danger: true,
+        });
+        if (!confirmed) return;
+        try {
+          await deleteVrSession(button.dataset.vrDelete);
+          await refresh();
+        } catch (error) {
+          void showInAppAlert(error.message, { title: 'Errore' });
+        }
+      });
+    });
+  }
+
+  main.querySelectorAll('[data-vrx-tab]').forEach(button => {
+    button.addEventListener('click', () => {
+      activeTab = button.dataset.vrxTab;
+      renderDetail();
+    });
+  });
 
   async function refresh() {
-    if (!historyHost.isConnected) return;
+    if (!root.isConnected) return;
     try {
       await flushPendingVrSessions();
       const pending = pendingVrSessionCount(athleteId);
       const pendingNote = main.querySelector('#vr-lab-pending');
       if (pendingNote) {
         pendingNote.hidden = !pending;
-        pendingNote.textContent = `${pending} sessione/i in attesa di salvataggio su questo dispositivo.`;
+        pendingNote.textContent = `${pending} serie in attesa di salvataggio su questo dispositivo.`;
       }
-      const [sessions, risingSessions, flashSessions, heightSessions] = await Promise.all([
-        loadVrSessions(athleteId),
-        loadVrSessions(athleteId, { drillKey: RISING_DRILL_KEY }),
-        loadVrSessions(athleteId, { drillKey: FLASH_DRILL_KEY }),
-        loadVrSessions(athleteId, { drillKey: HEIGHT_DRILL_KEY }),
-      ]);
-      if (!historyHost.isConnected) return;
-      historyHost.innerHTML = historyMarkup(sessions, canDelete);
-      if (risingHost) risingHost.innerHTML = risingHistoryMarkup(risingSessions, canDelete);
-      if (flashHost) flashHost.innerHTML = flashHistoryMarkup(flashSessions, canDelete);
-      if (heightHost) heightHost.innerHTML = heightHistoryMarkup(heightSessions, canDelete);
-      main.querySelectorAll('[data-vr-delete]').forEach(button => {
-        button.addEventListener('click', async () => {
-          const confirmed = await showInAppConfirm('La sessione VR verrà eliminata definitivamente.', {
-            title: 'Eliminare la sessione?',
-            confirmLabel: 'Elimina',
-            danger: true,
-          });
-          if (!confirmed) return;
-          try {
-            await deleteVrSession(button.dataset.vrDelete);
-            await refresh();
-          } catch (error) {
-            void showInAppAlert(error.message, { title: 'Errore' });
-          }
-        });
-      });
+      const lists = await Promise.all(DRILL_VIEWS.map(view => loadVrSessions(athleteId, { drillKey: view.key })));
+      if (!root.isConnected) return;
+      analyses = DRILL_VIEWS.map((view, i) => analyze(view, lists[i]));
+      main.querySelector('#vrx-stats').innerHTML = heroMarkup(analyses);
+      main.querySelector('#vrx-cards').innerHTML = analyses
+        .map(a => drillCardMarkup(a.view, a, urls[a.view.id], canLaunch)).join('');
+      main.querySelector('#vrx-board').innerHTML = recordsBoardMarkup(analyses);
+      main.querySelector('#vrx-diary').innerHTML = diaryMarkup(analyses);
+      // Apre lo storico sull'esercizio dell'ultima serie.
+      if (!refresh.done) {
+        const latest = analyses
+          .filter(a => a.sessions.length)
+          .sort((a, b) => new Date(b.sessions[0].completed_at) - new Date(a.sessions[0].completed_at))[0];
+        if (latest) activeTab = latest.view.id;
+        refresh.done = true;
+      }
+      renderDetail();
     } catch (error) {
-      historyHost.innerHTML = `<p class="vr-notice">${escapeHtml(error.message)}</p>`;
-      if (risingHost) risingHost.innerHTML = '';
-      if (heightHost) heightHost.innerHTML = '';
-      if (flashHost) flashHost.innerHTML = '';
+      const message = `<p class="vrx-error">${escapeHtml(error.message)}</p>`;
+      main.querySelector('#vrx-board').innerHTML = message;
+      main.querySelector('#vrx-diary').innerHTML = '';
+      detailHost.innerHTML = '';
+      main.querySelector('#vrx-cards').innerHTML = DRILL_VIEWS
+        .map(view => drillCardMarkup(view, analyze(view, []), urls[view.id], canLaunch)).join('');
     }
   }
 

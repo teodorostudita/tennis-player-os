@@ -115,12 +115,15 @@ export async function saveVrSession(session) {
   }
 }
 
-export async function loadVrSessions(athleteId, { drillKey = OPPONENT_DRILL_KEY, limit = 50 } = {}) {
+// Solo il ciclo di storico in corso: le serie con archived_at (storico azzerato
+// il 21/12/2026, v1.3.22) restano nel database ma non entrano in grafici e record.
+export async function loadVrSessions(athleteId, { drillKey = OPPONENT_DRILL_KEY, limit = 100 } = {}) {
   const { data, error } = await supabase
     .from(TABLE)
     .select('id, recorded_by, drill_key, started_at, completed_at, trial_count, mean_error_cm, median_error_cm, settings, summary, device')
     .eq('athlete_id', athleteId)
     .eq('drill_key', drillKey)
+    .is('archived_at', null)
     .order('completed_at', { ascending: false })
     .limit(limit);
 

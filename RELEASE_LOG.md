@@ -1,5 +1,13 @@
 # Tennis Player OS — Release Log
 
+## v1.3.22 — VR Lab: nuova plancia, albo dei record e storico azzerato
+- Modulo 13 ridisegnato (`components/vrLab.js`, stile `vrx-*` in `vr.css`): hero scuro con griglia prospettica e quattro indicatori (serie nel ciclo, ultimo allenamento, ultimi 7 giorni, record attivi); quattro schede esercizio con colore proprio (Lettura del colpo blu, Palla in salita ambra, Lampo viola, Altezza verde), icona, descrizione, spazio richiesto, record della variante, ultima serie con scarto dal record e mini-grafico, pulsante «Avvia».
+- Albo dei record: un record per esercizio e variante (occlusione, difficoltà, campo, tipo di prova in quota). Metriche: errore medio (cm, più basso), punteggio medio (più alto), tempo mediano (ms, più basso), tempo medio in quota (più basso). Contano solo le serie complete; la prima serie di una variante è il «riferimento», le successive migliori sono «record».
+- Diario degli allenamenti: ultime 20 serie di tutti gli esercizi raggruppate per giorno, con variante, prove, risultato e badge record.
+- Storico per esercizio a schede: grafico con area sfumata, «in alto = meglio» per tutte le metriche, punti dorati sui record; tabelle dettagliate di prima con icona record. Si apre sull'esercizio dell'ultima serie. Guida «Come iniziare sul visore» richiudibile, con indirizzo del modulo da copiare.
+- Storico azzerato senza cancellare nulla: migration `20261221220000_vr_history_reset.sql` (nuova, non distruttiva) aggiunge `vr_training_sessions.archived_at` con indice parziale e archivia le 33 serie esistenti; `loadVrSessions` legge solo `archived_at is null` (limite portato a 100). Ripristino: rimettere `archived_at` a null.
+- Le pagine VR e il salvataggio delle serie non cambiano.
+
 ## v1.3.21 — VR Lab · Altezza: esercizi in quota con disturbi di paura
 - Tre esercizi da fare in equilibrio sulla trave, ispirati a Reflexion GO ma con nomi, grafica e misure nostri: «Bersagli rapidi» (20 bersagli, uno alla volta, scadenza 2 s, pausa casuale 0,5–1,1 s), «Mano giusta» (24 bersagli: giallo = sinistra, viola = destra; la mano sbagliata è un errore), «Campo minato» (45 s, fino a 6 cubi insieme che passano dal verde al rosso in 3,5 s ed «esplodono»; comparsa ogni 1,3 → 0,75 s).
 - Bersagli sempre a portata di braccio: 40–60 cm dalla testa, ±70° rispetto allo sguardo al via, da 65 cm sotto gli occhi (40 cm da seduti, mai sotto 85/75 cm da terra) a 5 cm sopra; almeno 25 cm dal bersaglio precedente. Tocco = punta del controller entro 11 cm dal centro. Nell'anteprima desktop: clic sul bersaglio (Maiusc = sinistra).
