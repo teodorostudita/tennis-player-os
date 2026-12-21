@@ -1,5 +1,15 @@
 # Tennis Player OS — Release Log
 
+## v1.3.20 — VR Lab: esercizio «Lampo» (tempo di reazione) e motore Neuro
+- Primo esercizio del filone neurocognitivo ispirato al catalogo Reflexion GO (studio in `docs/reflexion-go-catalogo.md`, Passing escluso). Nomi, grafica e misure nostri.
+- Nuova cartella `assets/js/vr/neuro/`: `targetEngine.js` (motore comune, funzioni pure: calibrazione del corpo, posizione di attesa, bersagli in coordinate sferiche, contatto con avvicinamento minimo tra due frame, statistiche), `flashDrill.js` (macchina a stati e riepilogo di Lampo), `flashTrainer.js` (Three.js, controller, suoni, anteprima desktop), `flashPage.js`; nuova pagina `vr-lampo.html`.
+- Calibrazione: grilletto con le braccia tese in avanti → direzione frontale, altezza delle spalle e portata (0,45–0,85 m); senza braccia tese si usano lo sguardo e una portata di 0,62 m. Bersagli a 0,85 × portata dalle spalle, campo centrale (±25°, −20…+25°) o ampio (±60°, −25…+30°), raggio 4/6/8 cm (+5 cm della mano).
+- Prova: mani unite nella sfera di attesa (raggio 17 cm, 32 cm davanti e 28 cm sotto le spalle) per 0,3 s → attesa casuale 1–2,5 s → bersaglio (solo visivo, nessun suono) → contatto entro 1,5 s. Uscire prima dello stimolo = falsa partenza (l'attesa ricomincia); mano spostata di 3 cm prima di 100 ms = anticipo (escluso); nessun contatto = mancato.
+- Misure per prova: tempo totale (contatto interpolato), latenza (prima mano spostata ≥ 3 cm), movimento, settore, mano. Riepilogo: mediana, media, scarto interquartile, migliore, latenza e movimento mediani, per settore e per mano, conteggi di mancati/anticipi/false partenze.
+- Salvataggio in `vr_training_sessions` con `drill_key = 'neuro_flash'` (`mean_error_cm` nullo, metriche in `summary`, calibrazione in `settings.body`). Modulo 13: scheda «Lampo» e storico con andamento del tempo mediano.
+- Verifica: serie simulata con Node (falsa partenza, mancato, latenza/movimento) e serie completa da 20 bersagli nell'anteprima desktop con salvataggio fittizio.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.19 — VR Lab concedibile da Utenti & Accessi
 - Il modulo 13 «VR Lab» compare ora nell'elenco dei permessi del pannello account (Nessuno / Lettura / Lettura + scrittura) e si può assegnare ai member come gli altri moduli.
 - Frontend: `accessManagement.js` usa tutti i `modules` (tolto il filtro `adminOnly`). In `schema.js` il flag diventa `hideWithoutAccess`: in barra laterale e home VR Lab resta visibile solo a chi ha il permesso di lettura (`app.js`, `sidebar.js`).

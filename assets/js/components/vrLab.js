@@ -10,6 +10,8 @@ import { showInAppAlert, showInAppConfirm } from '../ui/inAppMessages.js?v=1.2.6
 import { DIFFICULTIES, SHOTS, SHOT_TYPES } from '../vr/physicsConfig.js?v=1.3.7';
 import { OCCLUSION_MODES } from '../vr/occlusion.js?v=1.3.7';
 import { RISING_DIFFICULTIES, RISING_DRILL_KEY } from '../vr/rising/risingDrill.js?v=1.3.18';
+import { FLASH_DRILL_KEY } from '../vr/neuro/flashDrill.js?v=1.3.20';
+import { FIELDS } from '../vr/neuro/targetEngine.js?v=1.3.20';
 
 function escapeHtml(value = '') {
   return String(value)
@@ -182,11 +184,77 @@ function risingHistoryMarkup(sessions, canDelete) {
   `;
 }
 
+function ms(value) {
+  return value == null ? '—' : `${Math.round(value)} ms`;
+}
+
+function flashTrendSvg(sessions) {
+  const points = [...sessions].reverse().filter(s => s.summary?.medianRtMs != null);
+  if (points.length < 2) {
+    return '<p class="vr-muted">Il grafico compare dopo almeno due serie.</p>';
+  }
+  const values = points.map(s => Number(s.summary.medianRtMs));
+  const max = Math.max(...values) * 1.1;
+  const min = Math.min(...values) * 0.9;
+  const w = 600;
+  const h = 120;
+  const pad = 8;
+  const x = i => pad + (i * (w - 2 * pad)) / (points.length - 1);
+  const y = v => h - pad - ((v - min) / (max - min || 1)) * (h - 2 * pad);
+  const path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  return `
+    <svg class="vr-lab-trend" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img"
+      aria-label="Andamento del tempo mediano: da ${Math.round(values[0])} a ${Math.round(values.at(-1))} ms">
+      <path d="${path}" fill="none" stroke="#2b5c9e" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+      ${values.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="#2b5c9e" vector-effect="non-scaling-stroke"><title>${Math.round(v)} ms</title></circle>`).join('')}
+    </svg>
+    <p class="vr-muted">Tempo di reazione mediano per serie (ms), dalla più vecchia alla più recente. Più in basso è meglio.</p>
+  `;
+}
+
+function flashHistoryMarkup(sessions, canDelete) {
+  if (!sessions.length) {
+    return '<p class="vr-muted">Nessuna serie registrata.</p>';
+  }
+  return `
+    ${flashTrendSvg(sessions)}
+    <table class="vr-lab-table">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Bersagli</th>
+          <th class="hide-mobile">Campo</th>
+          <th>Mediano</th>
+          <th class="hide-mobile">Latenza · movimento</th>
+          <th class="hide-mobile">Variabilità</th>
+          <th class="hide-mobile">Mancati · anticipi · false part.</th>
+          ${canDelete ? '<th></th>' : ''}
+        </tr>
+      </thead>
+      <tbody>
+        ${sessions.map(s => `
+          <tr>
+            <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+            <td class="num">${s.trial_count}${s.summary?.interrupted ? ` <small title="Serie interrotta">/${s.summary.plannedTrialCount ?? ''} interrotta</small>` : ''}</td>
+            <td class="hide-mobile">${escapeHtml(FIELDS[s.settings?.field]?.label || '—')}</td>
+            <td class="num"><strong>${ms(s.summary?.medianRtMs)}</strong></td>
+            <td class="num hide-mobile">${ms(s.summary?.medianOnsetMs)} · ${ms(s.summary?.medianMotorMs)}</td>
+            <td class="num hide-mobile">${ms(s.summary?.iqrRtMs)}</td>
+            <td class="num hide-mobile">${[s.summary?.misses, s.summary?.anticipations, s.summary?.falseStarts].map(v => v ?? '—').join(' · ')}</td>
+            ${canDelete ? `<td><button type="button" data-vr-delete="${escapeHtml(s.id)}" aria-label="Elimina sessione">✕</button></td>` : ''}
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
 export function renderVrLab({ main, title, store }) {
   const athleteId = store.getState().athlete?.id || '';
   const url = vrUrl(athleteId);
   const heightUrl = vrUrl(athleteId, './vr-altezza.html');
   const risingUrl = vrUrl(athleteId, './vr-anticipo.html');
+  const flashUrl = vrUrl(athleteId, './vr-lampo.html');
   const canLaunch = canWriteModule('vr');
   const canDelete = Boolean(getCurrentAccess().isAdmin);
   title.textContent = moduleTitle('vr');
@@ -195,7 +263,7 @@ export function renderVrLab({ main, title, store }) {
     <div class="section-head">
       <div>
         <h3>VR Lab</h3>
-        <p>Esercizi in realtà virtuale per Meta Quest 2/3 (Meta Quest Browser): lettura del colpo dell’avversario, anticipo sulla palla in salita, esposizione all’altezza.</p>
+        <p>Esercizi in realtà virtuale per Meta Quest 2/3 (Meta Quest Browser): lettura del colpo dell’avversario, anticipo sulla palla in salita, esposizione all’altezza, tempo di reazione.</p>
       </div>
     </div>
 
@@ -239,6 +307,16 @@ export function renderVrLab({ main, title, store }) {
         </div>
       </article>
 
+      <article class="panel">
+        <div class="panel-header"><h3>Lampo</h3><p>Neuro · tempo di reazione semplice</p></div>
+        <div class="panel-body vr-lab-launch">
+          <p class="vr-muted">Mani unite davanti al petto; dopo un’attesa casuale si accende un bersaglio a portata di braccio da toccare il prima possibile. Misura il tempo di reazione, diviso in latenza e movimento. Si fa da fermi.</p>
+          ${canLaunch
+            ? `<a class="button button-primary" href="${escapeHtml(flashUrl)}">Apri Lampo →</a>`
+            : '<p class="vr-notice">Serve il permesso di scrittura sul modulo.</p>'}
+        </div>
+      </article>
+
       <article class="panel vr-lab-wide">
         <div class="panel-header"><h3>Storico · Lettura del colpo</h3><p>Errore medio tra punto indicato e rimbalzo reale, anche per tipo di colpo.</p></div>
         <div class="panel-body" id="vr-lab-history"><p class="vr-muted">Caricamento…</p></div>
@@ -247,6 +325,11 @@ export function renderVrLab({ main, title, store }) {
       <article class="panel vr-lab-wide">
         <div class="panel-header"><h3>Storico · Palla in salita</h3><p>Punteggio medio per serie e distribuzione dei contatti.</p></div>
         <div class="panel-body" id="vr-lab-rising-history"><p class="vr-muted">Caricamento…</p></div>
+      </article>
+
+      <article class="panel vr-lab-wide">
+        <div class="panel-header"><h3>Storico · Lampo</h3><p>Tempo di reazione mediano per serie, latenza e movimento.</p></div>
+        <div class="panel-body" id="vr-lab-flash-history"><p class="vr-muted">Caricamento…</p></div>
       </article>
     </section>
   `;
@@ -262,6 +345,7 @@ export function renderVrLab({ main, title, store }) {
 
   const historyHost = main.querySelector('#vr-lab-history');
   const risingHost = main.querySelector('#vr-lab-rising-history');
+  const flashHost = main.querySelector('#vr-lab-flash-history');
 
   async function refresh() {
     if (!historyHost.isConnected) return;
@@ -273,13 +357,15 @@ export function renderVrLab({ main, title, store }) {
         pendingNote.hidden = !pending;
         pendingNote.textContent = `${pending} sessione/i in attesa di salvataggio su questo dispositivo.`;
       }
-      const [sessions, risingSessions] = await Promise.all([
+      const [sessions, risingSessions, flashSessions] = await Promise.all([
         loadVrSessions(athleteId),
         loadVrSessions(athleteId, { drillKey: RISING_DRILL_KEY }),
+        loadVrSessions(athleteId, { drillKey: FLASH_DRILL_KEY }),
       ]);
       if (!historyHost.isConnected) return;
       historyHost.innerHTML = historyMarkup(sessions, canDelete);
       if (risingHost) risingHost.innerHTML = risingHistoryMarkup(risingSessions, canDelete);
+      if (flashHost) flashHost.innerHTML = flashHistoryMarkup(flashSessions, canDelete);
       main.querySelectorAll('[data-vr-delete]').forEach(button => {
         button.addEventListener('click', async () => {
           const confirmed = await showInAppConfirm('La sessione VR verrà eliminata definitivamente.', {
@@ -299,6 +385,7 @@ export function renderVrLab({ main, title, store }) {
     } catch (error) {
       historyHost.innerHTML = `<p class="vr-notice">${escapeHtml(error.message)}</p>`;
       if (risingHost) risingHost.innerHTML = '';
+      if (flashHost) flashHost.innerHTML = '';
     }
   }
 

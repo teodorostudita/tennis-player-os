@@ -1,5 +1,16 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.20',
+    date: '2026-12-21',
+    title: 'VR Lab: nuovo esercizio «Lampo»',
+    details: [
+      'Allenamento del tempo di reazione: con le mani unite davanti al petto, dopo un’attesa casuale si accende un bersaglio a portata di braccio da toccare il prima possibile.',
+      'All’inizio si tendono le braccia in avanti: l’esercizio si adatta all’altezza e alla portata dell’atleta.',
+      'Per ogni serie: tempo mediano, diviso in latenza (quando parte la mano) e movimento, con mancati, anticipi e false partenze.',
+      'Impostabili numero di bersagli, campo visivo (centrale o ampio) e dimensione del bersaglio; storico dedicato nel modulo VR Lab.',
+    ],
+  },
+  {
     version: '1.3.19',
     date: '2026-11-24',
     title: 'VR Lab assegnabile agli utenti',
