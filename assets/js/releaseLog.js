@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.25',
+    date: '2026-12-24',
+    title: 'VR Lab: nuovo esercizio «Contrordine»',
+    details: [
+      'Palle blu arrivano verso l’atleta e vanno toccate; alcune, in volo, diventano arancioni e vanno lasciate passare.',
+      'Il cambio di colore si adatta: più arancioni si evitano, più tardi arriva. Ogni 10 palle si sale di livello.',
+      'Riepilogo con punti, livello, arancioni evitate e «preavviso critico», cioè quanto tardi si riesce ancora a fermare il braccio. Scheda e record nella plancia VR Lab.',
+    ],
+  },
+  {
     version: '1.3.24',
     date: '2026-12-24',
     title: 'VR Lab: nuovo esercizio «Disinnesco»',

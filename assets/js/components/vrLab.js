@@ -16,6 +16,7 @@ import { FLASH_DRILL_KEY } from '../vr/neuro/flashDrill.js?v=1.3.20';
 import { FIELDS } from '../vr/neuro/targetEngine.js?v=1.3.20';
 import { FILTER_DRILL_KEY, START_LEVELS } from '../vr/neuro/filterDrill.js?v=1.3.23';
 import { FUSES, MINES_DRILL_KEY, MINE_FIELDS } from '../vr/neuro/minesDrill.js?v=1.3.24';
+import { START_LEVELS as STOP_START_LEVELS, STOP_DRILL_KEY } from '../vr/neuro/stopDrill.js?v=1.3.25';
 
 // Modulo 13 · VR Lab (v1.3.22): plancia degli esercizi, albo dei record per
 // esercizio e variante, diario delle serie e storico dettagliato per esercizio.
@@ -66,6 +67,7 @@ const ICONS = {
   flash: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 4 9 28h13l-3 16 20-26H26l1-14Z" fill="currentColor"/></svg>',
   filter: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="14" height="14" rx="2" fill="currentColor"/><rect x="29" y="8" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 34h22m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 44V28m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   mines: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="26" r="11" fill="currentColor"/><path d="M24 9v6M24 37v6M7 26h6M35 26h6M12 14l4 4M36 14l-4 4M12 38l4-4M36 38l-4-4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  stop: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="17" cy="24" r="9" fill="currentColor"/><circle cx="34" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="3"/><path d="M29 24h10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
   height: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 44V12h10v32M33 44V6h10v38" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="14" r="3" fill="currentColor"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm-4 1h4v3a3 3 0 0 1-3 3H3V4Zm18 0h-4v3a3 3 0 0 0 3 3h1V4ZM10 14h4v3h3v3H7v-3h3v-3Z" fill="currentColor"/></svg>',
 };
@@ -150,6 +152,22 @@ const DRILL_VIEWS = [
     value: s => num(s.summary?.score),
     format: v => `${Math.round(v)} pt`,
     variant: s => `Detonazione ${(FUSES[s.settings?.fuse]?.label || '—').split(' (')[0]} · ${s.settings?.field === 'front' ? 'davanti' : 'attorno'} · ${s.settings?.lives ?? '—'} vit${s.settings?.lives === 1 ? 'a' : 'e'}`,
+  },
+  {
+    id: 'stop',
+    key: STOP_DRILL_KEY,
+    name: 'Contrordine',
+    tag: 'Neuro · inibizione',
+    accent: '#ff9a1f',
+    page: './vr-contrordine.html',
+    blurb: 'Palle blu da toccare in arrivo; alcune in volo diventano arancioni e vanno lasciate passare. Il cambio di colore si adatta e arriva sempre più tardi.',
+    setup: 'In piedi · 1 m libero attorno',
+    metricLabel: 'Punti',
+    better: 'high',
+    unit: 'pt',
+    value: s => num(s.summary?.score),
+    format: v => `${Math.round(v)} pt`,
+    variant: s => `Partenza ${STOP_START_LEVELS[s.settings?.start]?.label || '—'} · ${s.settings?.lives ?? '—'} vite`,
   },
   {
     id: 'height',
@@ -549,6 +567,18 @@ const TABLES = {
       <td class="num hide-mobile">${ms(s.summary?.medianDefuseMs)}</td>
       <td class="num hide-mobile">${s.summary?.priorityPct == null ? '—' : `${String(s.summary.priorityPct).replace('.', ',')}%`}</td>`,
     note: 'Punti e durata per serie. Tempo mediano: dalla comparsa della mina al tocco. Priorità giusta: quando c’erano più mine, quante volte si è toccata la più vicina all’esplosione.',
+  },
+  stop: {
+    head: '<th>Data</th><th>Punti</th><th>Livello</th><th class="hide-mobile">Preavviso critico</th><th class="hide-mobile">Arancioni evitate</th><th class="hide-mobile">Blu mancate</th><th class="hide-mobile">Durata</th>',
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num"><strong>${s.summary?.score ?? '—'}</strong>${recordCell(s)}${interruptedNote(s)}</td>
+      <td class="num">${s.summary?.levelReached ?? '—'}</td>
+      <td class="num hide-mobile">${ms(s.summary?.criticalLeadMs)}</td>
+      <td class="num hide-mobile">${s.summary?.stopSuccessPct == null ? '—' : `${String(s.summary.stopSuccessPct).replace('.', ',')}%`}</td>
+      <td class="num hide-mobile">${s.summary?.misses ?? '—'}</td>
+      <td class="num hide-mobile">${s.summary?.durationS == null ? '—' : `${Math.round(s.summary.durationS)} s`}</td>`,
+    note: 'Preavviso critico: quanto prima dell’arrivo la palla diventa arancione quando la difficoltà si è assestata; più basso è meglio (si riesce a fermare il braccio più tardi).',
   },
   height: {
     head: '<th>Data</th><th>Esercizio</th><th class="hide-mobile">Quota</th><th class="hide-mobile">Disturbi</th><th>Tempo medio</th><th>Precisione</th><th class="hide-mobile">Costo della paura</th><th class="hide-mobile">Oscillazione</th>',

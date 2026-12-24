@@ -1,5 +1,17 @@
 # Tennis Player OS — Release Log
 
+## v1.3.25 — VR Lab: esercizio «Contrordine» (corrispettivo di Change Up)
+- Quarto esercizio neuro, ricavato dal video di Change Up di Reflexion GO fornito da Teodoro (24/12). Nome, grafica, suoni e punteggi nostri. Paradigma stop-signal: palle blu da toccare, alcune diventano arancioni in volo e vanno lasciate passare.
+- Nuovi file `assets/js/vr/neuro/stopDrill.js` (traiettorie, cambio di colore, scala adattiva, macchina a stati, riepilogo; funzioni pure), `stopTrainer.js` (Three.js, controller, effetti, anteprima desktop con clic), `stopPage.js` e pagina `vr-contrordine.html`. Calibrazione del corpo e contatto riusati da `targetEngine.js`.
+- Palle di 10 cm di raggio (contatto entro 15 cm) da z = −10 m verso un punto di arrivo a 0,72 × portata davanti all'atleta (±0,78 × portata di lato, ±0,55 × portata in altezza attorno alle spalle −5 cm). Il 30% diventa arancione.
+- Momento del cambio adattivo (scala 1-su/1-giù, passo 50 ms, da 0,6 s prima dell'arrivo, limiti 0,2–1,6 s): arancione evitata → cambio più tardi; arancione toccata → cambio più presto. La palla resta blu almeno 0,35 s dopo la partenza.
+- Livello +1 ogni 10 palle: velocità 3,6 m/s × 1,06^(L−1), intervallo max(0,5; 1,3 × 0,93^(L−1)) s. Partenza dal livello 1, 4 o 7; 10 vite (come l'originale) o 5. Fine a vite esaurite o a 200 palle.
+- Punti: +1 per blu toccata e per arancione evitata. Blu mancata o arancione toccata: −1 vita.
+- Riepilogo (`drill_key = 'neuro_stop'`): punti, livello, precisione, % arancioni evitate, arancioni toccate, blu mancate, «preavviso critico» (media dei preavvisi dopo le prime 4 arancioni: più basso = si ferma il braccio più tardi), preavviso finale, anticipo mediano del tocco. Per ogni prova anche il ritardo del tocco dopo il cambio di colore.
+- Plancia VR Lab: scheda «Contrordine» (arancione), record per partenza e vite (punti, più alto è meglio), tabella di dettaglio.
+- Verifica: simulazione Node con giocatori dal tempo di arresto di 0,25 e 0,40 s (il preavviso critico li distingue: circa 0,35 contro 0,50 s; serie di 70–95 s come nel video) e serie in anteprima desktop con salvataggio fittizio.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.24 — VR Lab: esercizio «Disinnesco» (corrispettivo di Minefield)
 - Terzo esercizio neuro, ricavato dal video di Minefield di Reflexion GO fornito da Teodoro (24/12). Nome, grafica, suoni e punteggi nostri. Chiamato «Disinnesco» per non confonderlo con la prova «Campo minato» dell'esercizio Altezza.
 - Nuovi file `assets/js/vr/neuro/minesDrill.js` (posizioni, calore, macchina a stati, riepilogo; funzioni pure), `minesTrainer.js` (Three.js, mine spinose, controller, effetti, anteprima desktop con clic), `minesPage.js` e pagina `vr-mine.html`. Calibrazione del corpo e contatto riusati da `targetEngine.js`.
