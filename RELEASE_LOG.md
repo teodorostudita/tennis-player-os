@@ -1,5 +1,16 @@
 # Tennis Player OS — Release Log
 
+## v1.3.24 — VR Lab: esercizio «Disinnesco» (corrispettivo di Minefield)
+- Terzo esercizio neuro, ricavato dal video di Minefield di Reflexion GO fornito da Teodoro (24/12). Nome, grafica, suoni e punteggi nostri. Chiamato «Disinnesco» per non confonderlo con la prova «Campo minato» dell'esercizio Altezza.
+- Nuovi file `assets/js/vr/neuro/minesDrill.js` (posizioni, calore, macchina a stati, riepilogo; funzioni pure), `minesTrainer.js` (Three.js, mine spinose, controller, effetti, anteprima desktop con clic), `minesPage.js` e pagina `vr-mine.html`. Calibrazione del corpo e contatto riusati da `targetEngine.js`.
+- Mine (raggio 6,5 cm, contatto entro 11,5 cm) sulla sfera a 0,85 × portata attorno alle spalle, a ≥ 20 cm l'una dall'altra: davanti (±50°, elevazione −30…35°) o tutto attorno (±100°, −35…40°). Colore da verde a rosso nel tempo di detonazione (5, 4 o 3 s), lampeggio nell'ultimo quarto; all'esplosione lampo rosso in vista e −1 vita.
+- Comparsa sempre più fitta: 0,75 mine/s + 0,15 ogni secondo (±15% casuale). Come nell'originale la serie diventa insostenibile in 30–45 s. Fine a vite esaurite (1 = gara, oppure 3) o a 200 mine.
+- Punti: 3 / 2 / 1 se la mina è disinnescata nel primo, secondo o ultimo terzo del suo tempo.
+- Riepilogo (`drill_key = 'neuro_mines'`): punti, durata, disinnescate ed esplose, massimo di mine insieme, tempo di disinnesco mediano e medio, calore medio al tocco, «priorità giusta» (% di volte in cui, con più mine attive, si è toccata la più vicina all'esplosione), tempo mediano per zona sinistra/centro/destra.
+- Plancia VR Lab: scheda «Disinnesco» (verde lime), record per detonazione, zona e vite (punti, più alto è meglio), tabella di dettaglio.
+- Verifica: simulazioni Node con giocatori di diversa velocità (serie da 30 s a 200 mine) e serie in anteprima desktop con salvataggio fittizio (disinnesco, esplosioni, chiusura a vite finite).
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.23 — VR Lab: esercizio «Filtro» (corrispettivo di Cubes)
 - Secondo esercizio neuro, ricavato dal video di Cubes di Reflexion GO fornito da Teodoro (24/12). Nome, grafica, suoni e punteggi nostri.
 - Nuovi file `assets/js/vr/neuro/filterDrill.js` (regola, generazione dei cubi, macchina a stati, riepilogo; funzioni pure), `filterTrainer.js` (Three.js, controller, effetti, anteprima desktop con clic), `filterPage.js` e pagina `vr-filtro.html`. Calibrazione del corpo riusata da Lampo (`targetEngine.js`).

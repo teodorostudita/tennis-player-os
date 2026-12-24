@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.24',
+    date: '2026-12-24',
+    title: 'VR Lab: nuovo esercizio «Disinnesco»',
+    details: [
+      'Attorno all’atleta compaiono mine a portata di braccio, anche ai lati, in alto e in basso. Da verdi diventano rosse ed esplodono: vanno toccate in tempo con il controller.',
+      'Le mine arrivano sempre più fitte: bisogna scegliere ogni volta la più urgente. Più presto si disinnesca, più punti.',
+      'Riepilogo con punti, durata, tempo di disinnesco e scelta della mina giusta. Scheda e record nella plancia VR Lab.',
+    ],
+  },
+  {
     version: '1.3.23',
     date: '2026-12-24',
     title: 'VR Lab: nuovo esercizio «Filtro»',
