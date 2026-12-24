@@ -14,6 +14,7 @@ import { RISING_DIFFICULTIES, RISING_DRILL_KEY } from '../vr/rising/risingDrill.
 import { DISTURBANCE_LEVELS, DRILLS as HEIGHT_DRILLS, HEIGHT_DRILL_KEY } from '../vr/height/drillCatalog.js?v=1.3.21';
 import { FLASH_DRILL_KEY } from '../vr/neuro/flashDrill.js?v=1.3.20';
 import { FIELDS } from '../vr/neuro/targetEngine.js?v=1.3.20';
+import { FILTER_DRILL_KEY, START_LEVELS } from '../vr/neuro/filterDrill.js?v=1.3.23';
 
 // Modulo 13 · VR Lab (v1.3.22): plancia degli esercizi, albo dei record per
 // esercizio e variante, diario delle serie e storico dettagliato per esercizio.
@@ -62,6 +63,7 @@ const ICONS = {
   read: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24s7-12 20-12 20 12 20 12-7 12-20 12S4 24 4 24Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6" fill="currentColor"/><path d="M36 36l6 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
   rising: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 40h40" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M6 14c6 0 10 26 14 26s6-18 12-18 8 8 10 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 5"/><circle cx="31" cy="22" r="5" fill="currentColor"/></svg>',
   flash: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 4 9 28h13l-3 16 20-26H26l1-14Z" fill="currentColor"/></svg>',
+  filter: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="14" height="14" rx="2" fill="currentColor"/><rect x="29" y="8" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 34h22m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 44V28m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   height: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 44V12h10v32M33 44V6h10v38" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="14" r="3" fill="currentColor"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm-4 1h4v3a3 3 0 0 1-3 3H3V4Zm18 0h-4v3a3 3 0 0 0 3 3h1V4ZM10 14h4v3h3v3H7v-3h3v-3Z" fill="currentColor"/></svg>',
 };
@@ -114,6 +116,22 @@ const DRILL_VIEWS = [
     value: s => num(s.summary?.medianRtMs),
     format: v => ms(v),
     variant: s => `Campo ${FIELDS[s.settings?.field]?.label || '—'}`,
+  },
+  {
+    id: 'filter',
+    key: FILTER_DRILL_KEY,
+    name: 'Filtro',
+    tag: 'Neuro · inibizione',
+    accent: '#ff5fa8',
+    page: './vr-filtro.html',
+    blurb: 'Cubi rosa e azzurri in arrivo: due frecce colorate dicono quali colpire (colore e lato), gli altri si lasciano passare. La regola cambia, la velocità cresce, le frecce ruotano.',
+    setup: 'In piedi · da fermi, braccia libere',
+    metricLabel: 'Punti',
+    better: 'high',
+    unit: 'pt',
+    value: s => num(s.summary?.score),
+    format: v => `${Math.round(v)} pt`,
+    variant: s => `Partenza ${START_LEVELS[s.settings?.start]?.label || '—'} · ${s.settings?.lives ?? '—'} vite`,
   },
   {
     id: 'height',
@@ -489,6 +507,18 @@ const TABLES = {
       <td class="num hide-mobile">${ms(s.summary?.iqrRtMs)}</td>
       <td class="num hide-mobile">${[s.summary?.misses, s.summary?.anticipations, s.summary?.falseStarts].map(v => v ?? '—').join(' · ')}</td>`,
     note: 'Tempo di reazione mediano per serie, diviso in latenza (partenza della mano) e movimento.',
+  },
+  filter: {
+    head: '<th>Data</th><th>Punti</th><th>Livello</th><th class="hide-mobile">Partenza</th><th class="hide-mobile">Precisione</th><th class="hide-mobile">Sbagliati · mancati</th><th class="hide-mobile">Errori dopo cambio regola</th>',
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num"><strong>${s.summary?.score ?? '—'}</strong>${recordCell(s)}${interruptedNote(s)}</td>
+      <td class="num">${s.summary?.levelReached ?? '—'}</td>
+      <td class="hide-mobile">${escapeHtml(START_LEVELS[s.settings?.start]?.label || '—')} · ${s.settings?.lives ?? '—'} vite</td>
+      <td class="num hide-mobile">${s.summary?.accuracyPct == null ? '—' : `${String(s.summary.accuracyPct).replace('.', ',')}%`}</td>
+      <td class="num hide-mobile">${s.summary?.wrong ?? '—'} · ${s.summary?.misses ?? '—'}</td>
+      <td class="num hide-mobile">${s.summary?.switchErrorPct == null ? '—' : `${String(s.summary.switchErrorPct).replace('.', ',')}%`} <small>(stabile ${s.summary?.steadyErrorPct == null ? '—' : `${String(s.summary.steadyErrorPct).replace('.', ',')}%`})</small></td>`,
+    note: 'Punti e livello raggiunto per serie. Sbagliati: cubi da lasciar passare colpiti (impulsività). Mancati: cubi giusti lasciati passare. Errori dopo cambio regola: nei primi 3 cubi di ogni regola, confrontati con quelli a regola stabile.',
   },
   height: {
     head: '<th>Data</th><th>Esercizio</th><th class="hide-mobile">Quota</th><th class="hide-mobile">Disturbi</th><th>Tempo medio</th><th>Precisione</th><th class="hide-mobile">Costo della paura</th><th class="hide-mobile">Oscillazione</th>',

@@ -1,5 +1,17 @@
 # Tennis Player OS — Release Log
 
+## v1.3.23 — VR Lab: esercizio «Filtro» (corrispettivo di Cubes)
+- Secondo esercizio neuro, ricavato dal video di Cubes di Reflexion GO fornito da Teodoro (24/12). Nome, grafica, suoni e punteggi nostri.
+- Nuovi file `assets/js/vr/neuro/filterDrill.js` (regola, generazione dei cubi, macchina a stati, riepilogo; funzioni pure), `filterTrainer.js` (Three.js, controller, effetti, anteprima desktop con clic), `filterPage.js` e pagina `vr-filtro.html`. Calibrazione del corpo riusata da Lampo (`targetEngine.js`).
+- Regola: due frecce, una orizzontale e una verticale, ciascuna con il suo colore (rosa/azzurro). Un cubo va colpito se rispetta almeno una freccia: colore uguale e prodotto scalare positivo tra posizione (rispetto al centro del corpo, nel piano di arrivo) e direzione della freccia. I cubi si generano a ≥ 8 cm dai confini, metà giusti e metà da lasciar passare.
+- Cubi di 17 cm da z = −9 m verso un punto di arrivo a 0,72 × portata davanti all'atleta (±0,62 × portata di lato, ±0,5 × portata in altezza attorno alle spalle −8 cm). Contatto: avvicinamento minimo tra due frame entro 14 cm.
+- Serie: regola nuova ogni 8 cubi con pausa di 1,5 s (riquadro che pulsa); livello +1 ogni 2 regole: velocità 3,2 m/s × 1,08^(L−1), intervallo max(0,42; 1,1 × 0,91^(L−1)) s. Rotazione del riquadro (±15…60°, poi fino a 90°) da livello 4, sempre o mai; vale la direzione che si vede. Partenza dal livello 1, 3 o 5; 3 o 5 vite. Fine a vite esaurite o a 200 cubi (limite delle prove in `vr_training_sessions`).
+- Punti +1…+6 secondo la serie di colpi giusti consecutivi (+1 ogni 4). Colpo sbagliato o cubo giusto mancato: −1 vita e serie azzerata. Effetti: esplosione e «+N» sul colpo giusto, cubo grigio che cade e «sbagliato», «mancato».
+- Riepilogo (`drill_key = 'neuro_filter'`): punti, livello, serie migliore, precisione, % commissioni (impulsività) e omissioni, errori nei primi 3 cubi dopo un cambio di regola contro quelli a regola stabile, errori con frecce ruotate e dritte, anticipo medio del contatto.
+- Plancia VR Lab: scheda «Filtro» (rosa), record per partenza e vite (punti, più alto è meglio), tabella di dettaglio.
+- Verifica: simulazione Node (500 cubi coerenti con la regola, quota giusti 50% su 15.000, serie fino a 200 cubi e fino a vite esaurite) e serie in anteprima desktop con salvataggio fittizio (colpi giusti, sbagliati, mancati, chiusura).
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.22 — VR Lab: nuova plancia, albo dei record e storico azzerato
 - Modulo 13 ridisegnato (`components/vrLab.js`, stile `vrx-*` in `vr.css`): hero scuro con griglia prospettica e quattro indicatori (serie nel ciclo, ultimo allenamento, ultimi 7 giorni, record attivi); quattro schede esercizio con colore proprio (Lettura del colpo blu, Palla in salita ambra, Lampo viola, Altezza verde), icona, descrizione, spazio richiesto, record della variante, ultima serie con scarto dal record e mini-grafico, pulsante «Avvia».
 - Albo dei record: un record per esercizio e variante (occlusione, difficoltà, campo, tipo di prova in quota). Metriche: errore medio (cm, più basso), punteggio medio (più alto), tempo mediano (ms, più basso), tempo medio in quota (più basso). Contano solo le serie complete; la prima serie di una variante è il «riferimento», le successive migliori sono «record».

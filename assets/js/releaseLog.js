@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.23',
+    date: '2026-12-24',
+    title: 'VR Lab: nuovo esercizio «Filtro»',
+    details: [
+      'Cubi rosa e azzurri arrivano verso l’atleta. Due frecce colorate indicano quali colpire: i cubi di quel colore che arrivano da quella parte. Gli altri vanno lasciati passare.',
+      'Ogni 8 cubi la regola cambia; poi i cubi accelerano e le frecce ruotano. Colpire un cubo sbagliato o mancarne uno giusto costa una vita.',
+      'Riepilogo con punti, livello raggiunto, precisione, colpi impulsivi, cubi mancati ed errori subito dopo i cambi di regola. Scheda e record nella plancia VR Lab.',
+    ],
+  },
+  {
     version: '1.3.22',
     date: '2026-12-21',
     title: 'VR Lab: nuova plancia e albo dei record',
