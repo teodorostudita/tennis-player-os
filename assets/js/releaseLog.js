@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.26',
+    date: '2026-12-25',
+    title: 'VR Lab: nuovo esercizio «Retino»',
+    details: [
+      'Le lucciole scappano una alla volta da una gabbia davanti all’atleta e vagano per la stanza: si prendono con il retino.',
+      'Tenendo premuto il grilletto il retino si allontana dalla mano fino a 1,3 m; rilasciandolo torna vicino.',
+      'Più presto si prende la lucciola, più punti (da 10 a 1). Riepilogo con prese, tempo di presa e uso del retino lungo; scheda e record nella plancia VR Lab.',
+    ],
+  },
+  {
     version: '1.3.25',
     date: '2026-12-24',
     title: 'VR Lab: nuovo esercizio «Contrordine»',

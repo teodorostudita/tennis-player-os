@@ -1,5 +1,16 @@
 # Tennis Player OS — Release Log
 
+## v1.3.26 — VR Lab: esercizio «Retino» (corrispettivo di Firefly)
+- Quinto esercizio neuro, ricavato dal video di Firefly di Reflexion GO fornito da Teodoro (25/12). Nome, grafica, suoni e punteggi nostri.
+- Nuovi file `assets/js/vr/neuro/fireflyDrill.js` (volo delle lucciole, estensione del retino, prese, macchina a stati, riepilogo; funzioni pure), `fireflyTrainer.js` (Three.js, gabbia, lucciola con scia, due retini sui controller, anteprima desktop con clic), `fireflyPage.js` e pagina `vr-retino.html`.
+- Gabbia (icosaedro di 26 cm di raggio) davanti all'atleta, 40 cm sotto le spalle a 0,7 × portata. Una lucciola alla volta scappa (pausa 0,35–0,9 s tra una e l'altra) e vaga a velocità costante con virate casuali, richiamata dentro una zona: 0,6–2,2 m di altezza, mai alle spalle, mai addosso al corpo, entro un raggio massimo. Velocità (0,9 → 2,3 m/s), raggio (1,3 → 2,8 m) e virate crescono con l'avanzare della serie; fattore 0,8 / 1 / 1,25 per lucciole tranquille, normali, veloci.
+- Retino: ovale verticale sul raggio di puntamento di ciascun controller, zona di presa di 14 cm. **Grilletto premuto: il retino si allontana dalla mano lungo la direzione del controller (3 m/s, fino a 1,3 m); rilasciato torna vicino (4,5 m/s).** Un manico luminoso collega mano e retino. Presa con avvicinamento minimo tra due fotogrammi (come gli altri esercizi neuro).
+- Punti: 10 se presa subito, uno in meno ogni 0,6 s di volo (minimo 1); dopo 6 s la lucciola è persa. Durata 90 s o 3 minuti (come l'originale). Il pannello dei punti in questo esercizio rispetta la profondità, così non copre le lucciole in alto.
+- Riepilogo (`drill_key = 'neuro_firefly'`): punti, prese e perse, punti medi, tempo di presa mediano e medio, % di prese con il retino allungato (≥ 20 cm), distanza media e massima delle prese dal corpo. Per ogni prova anche mano, estensione del retino, velocità e posizione.
+- Plancia VR Lab: scheda «Retino» (azzurro), record per durata e velocità delle lucciole (punti, più alto è meglio), tabella di dettaglio.
+- Verifica: simulazione Node (zona di volo rispettata; un giocatore che usa il grilletto fa circa 520–1.050 punti in 3 minuti, lo stesso senza grilletto 130–200) e serie in anteprima desktop con salvataggio fittizio (punti coerenti con il tempo di presa, lucciole perse, chiusura allo scadere).
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.25 — VR Lab: esercizio «Contrordine» (corrispettivo di Change Up)
 - Quarto esercizio neuro, ricavato dal video di Change Up di Reflexion GO fornito da Teodoro (24/12). Nome, grafica, suoni e punteggi nostri. Paradigma stop-signal: palle blu da toccare, alcune diventano arancioni in volo e vanno lasciate passare.
 - Nuovi file `assets/js/vr/neuro/stopDrill.js` (traiettorie, cambio di colore, scala adattiva, macchina a stati, riepilogo; funzioni pure), `stopTrainer.js` (Three.js, controller, effetti, anteprima desktop con clic), `stopPage.js` e pagina `vr-contrordine.html`. Calibrazione del corpo e contatto riusati da `targetEngine.js`.
