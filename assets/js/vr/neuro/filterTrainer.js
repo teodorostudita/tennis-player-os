@@ -4,18 +4,20 @@
 // (come Lampo). Poi i cubi arrivano da soli, dritti lungo la corsia, nei
 // quattro quadranti attorno al riquadro delle frecce: si colpiscono con il
 // controller quelli indicati dalle frecce, si lasciano passare gli altri. Quando
-// la regola ruota, ruotano insieme frecce e quadranti. Nell'anteprima desktop si
-// clicca sui cubi quando sono vicini.
+// la regola ruota, ruota tutto il tunnel da cui escono i cubi, con le frecce e i
+// quadranti; i cubi restano dritti. Nell'anteprima desktop si clicca sui cubi
+// quando sono vicini.
 import * as THREE from 'three';
-import { createPanel } from '../hud.js?v=1.3.27';
-import { HAND_RADIUS_M, calibrateBody, defaultBody } from './targetEngine.js?v=1.3.27';
+import { createPanel } from '../hud.js?v=1.3.29';
+import { HAND_RADIUS_M, calibrateBody, defaultBody } from './targetEngine.js?v=1.3.29';
 import {
   COLORS,
   CUBE_SIZE_M,
   SPAWN_Z,
   arrivalFrame,
   createFilterSeries,
-} from './filterDrill.js?v=1.3.27';
+  levelMultiplier,
+} from './filterDrill.js?v=1.3.29';
 
 const EYE_HEIGHT_DESKTOP = 1.7;
 const INTERRUPT_HOLD_S = 0.5;
@@ -123,7 +125,7 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
   rig.add(camera);
   scene.add(rig);
 
-  // Pavimento, corsia luminosa verso il fondo e anello da cui arrivano i cubi.
+  // Pavimento fermo (riferimento per l'equilibrio) e anello da cui arrivano i cubi.
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(14, 30).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x10263a, roughness: 0.95 }),
@@ -132,12 +134,41 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
   const grid = new THREE.GridHelper(30, 60, 0x1f4a5e, 0x173247);
   grid.position.set(0, 0.002, -10);
   scene.add(floor, grid);
-  const stripMaterial = new THREE.MeshBasicMaterial({ color: 0xe8fbff });
-  for (const x of [-0.9, 0.9]) {
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 14).rotateX(-Math.PI / 2), stripMaterial);
-    strip.position.set(x, 0.004, -7);
-    scene.add(strip);
+  // Tunnel di luce attorno all'asse dei cubi: telaio quadrato ogni 2 m e travi
+  // lungo i bordi, rosa e azzurre. Quando la regola ruota, ruota il tunnel intero
+  // (con le frecce e la disposizione dei cubi) attorno all'asse di vista.
+  const tube = new THREE.Group();
+  const TUBE_HALF = 1.05;
+  const TUBE_NEAR = -1.2;
+  const TUBE_FAR = SPAWN_Z - 1;
+  {
+    const points = [];
+    const seg = (x1, y1, z1, x2, y2, z2) => points.push(x1, y1, z1, x2, y2, z2);
+    const h = TUBE_HALF;
+    for (let z = TUBE_NEAR; z >= TUBE_FAR; z -= 2) {
+      seg(-h, -h, z, h, -h, z); seg(h, -h, z, h, h, z); seg(h, h, z, -h, h, z); seg(-h, h, z, -h, -h, z);
+    }
+    const frameGeometry = new THREE.BufferGeometry();
+    frameGeometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    tube.add(new THREE.LineSegments(frameGeometry, new THREE.LineBasicMaterial({ color: 0x6f7dff, transparent: true, opacity: 0.45 })));
+    const length = TUBE_NEAR - TUBE_FAR;
+    const beams = [
+      [-h, -h, COLORS.pink.hex], [h, -h, COLORS.blue.hex], [h, h, COLORS.pink.hex], [-h, h, COLORS.blue.hex],
+      [0, -h, '#e8fbff'], [h, 0, '#e8fbff'], [0, h, '#e8fbff'], [-h, 0, '#e8fbff'],
+    ];
+    for (const [x, y, color] of beams) {
+      const corner = x !== 0 && y !== 0;
+      const beam = new THREE.Mesh(
+        new THREE.BoxGeometry(corner ? 0.05 : 0.03, corner ? 0.05 : 0.03, length),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: corner ? 0.95 : 0.5 }),
+      );
+      beam.position.set(x, y, (TUBE_NEAR + TUBE_FAR) / 2);
+      tube.add(beam);
+    }
   }
+  scene.add(tube);
+  let tubeAngle = 0;
+  let targetAngle = 0;
   const portal = new THREE.Mesh(
     new THREE.TorusGeometry(0.55, 0.025, 10, 64),
     new THREE.MeshBasicMaterial({ color: 0x2de0c8 }),
@@ -167,6 +198,7 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
     const frame = arrivalFrame(body);
     ruleGroup.position.set(0, frame.center.y, -2.2);
     ruleGroup.lookAt(0, frame.center.y, 0);
+    tube.position.set(0, frame.center.y, 0);
     portal.position.set(0, frame.center.y + 0.35, SPAWN_Z - 0.3);
     shownRuleKey = ''; // lookAt azzera la rotazione: la regola va riapplicata
   }
@@ -181,7 +213,15 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
       boxes[i].material.map = arrowTexture(arrow.color, arrow.baseDeg);
       boxes[i].material.needsUpdate = true;
     });
-    ruleGroup.rotation.z = (rule.rotationDeg * Math.PI) / 180;
+    targetAngle = (rule.rotationDeg * Math.PI) / 180;
+  }
+
+  // Il tunnel e le frecce raggiungono la nuova inclinazione in circa mezzo secondo.
+  function turnTube(dt) {
+    tubeAngle += (targetAngle - tubeAngle) * Math.min(1, dt * 7);
+    if (Math.abs(targetAngle - tubeAngle) < 0.001) tubeAngle = targetAngle;
+    tube.rotation.z = tubeAngle;
+    ruleGroup.rotation.z = tubeAngle;
   }
 
   // --- Cubi -------------------------------------------------------------------------
@@ -205,7 +245,6 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
         scene.add(mesh);
       }
       mesh.position.set(cube.position.x, cube.position.y, cube.position.z);
-      mesh.rotation.set(cube.spin.x * cube.age, cube.spin.y * cube.age, 0);
     }
     for (const [id, mesh] of cubeMeshes) {
       if (!seen.has(id)) {
@@ -463,7 +502,7 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
     return [
       { text: `${series.score} punti`, size: 1.25, weight: 800 },
       { text: livesText(), size: 0.9, color: '#3ddc84', weight: 700 },
-      { text: `Livello ${series.level} · punti ×${series.level} · serie ${series.streak}`, size: 0.66, color: MUTED },
+      { text: `Livello ${series.level} · punti ×${levelMultiplier(series.level)} · serie ${series.streak}`, size: 0.66, color: MUTED },
       state === 'rule'
         ? { text: 'Nuova regola: guarda le frecce', size: 0.78, color: ACCENT, weight: 700 }
         : { text: vr ? 'Grip tenuto premuto: interrompi' : 'Esc: interrompi', size: 0.55, color: '#9fb1c9' },
@@ -543,8 +582,11 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
   }
 
   // --- Loop -------------------------------------------------------------------------
+  let lastFrameAt = now();
   function drawFrame() {
     const t = now();
+    const dt = Math.min(0.1, t - lastFrameAt);
+    lastFrameAt = t;
     checkGripHold();
     const frame = series.update(t, handPositions());
     handleEvents(frame.events, t);
@@ -560,6 +602,8 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
       const pulse = state === 'rule' ? 1.15 + 0.1 * Math.sin(t * 12) : 1;
       ruleGroup.scale.setScalar(pulse);
     }
+    if (!ruleGroup.visible) targetAngle = 0; // a serie ferma il tunnel torna dritto
+    turnTube(dt);
     portal.rotation.z += 0.004;
 
     updateHud(state);

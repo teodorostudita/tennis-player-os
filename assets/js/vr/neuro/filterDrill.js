@@ -8,7 +8,8 @@
 // tutti gli altri vanno lasciati passare.
 //
 //   colpito giusto  → punti (da +1 a +6 secondo la serie di colpi giusti,
-//                     moltiplicati per il livello: doppi al 2, tripli al 3…)
+//                     moltiplicati per il livello: doppi al 2, tripli al 3…,
+//                     al massimo ×6 dal livello 6 in poi)
 //   colpito sbagliato → errore di commissione, −1 vita, la serie riparte
 //   giusto non colpito → omissione, −1 vita, la serie riparte
 //   sbagliato lasciato passare → corretto (nessun punto)
@@ -17,8 +18,10 @@
 // viaggiano paralleli alla corsia (dritti verso l'atleta). La regola cambia ogni
 // 8 cubi (pausa di 1,5 s per leggerla). Ogni 2 regole si sale di livello: cubi
 // più veloci e più ravvicinati; dal livello impostato ruota tutto insieme, il
-// riquadro delle frecce e la disposizione dei cubi (a 45° i quattro quadranti
-// diventano un rombo). La serie finisce a vite esaurite o dopo 200 cubi.
+// tunnel da cui escono i cubi, il riquadro delle frecce e la disposizione dei
+// cubi (a 45° i quattro quadranti diventano un rombo). I cubi invece restano
+// dritti, senza girare su sé stessi. La serie finisce a vite esaurite o dopo
+// 200 cubi.
 
 import {
   between,
@@ -27,10 +30,10 @@ import {
   r1,
   r3,
   roundOrNull,
-} from './targetEngine.js?v=1.3.27';
+} from './targetEngine.js?v=1.3.29';
 
 export const FILTER_DRILL_KEY = 'neuro_filter';
-export const FILTER_DRILL_VERSION = 2;
+export const FILTER_DRILL_VERSION = 3;
 
 export const COLORS = Object.freeze({
   pink: { label: 'rosa', hex: 0xff2d95, css: '#ff2d95' },
@@ -46,6 +49,7 @@ export const CUBES_PER_RULE = 8;
 export const RULES_PER_LEVEL = 2;
 export const RULE_PAUSE_S = 1.5;
 export const MAX_POINTS = 6;
+export const MAX_MULTIPLIER = 6; // il moltiplicatore di livello si ferma qui
 const SLOT_JITTER_M = 0.03;
 const PASSED_BEHIND_M = 0.45; // oltre il piano di arrivo: il cubo è passato
 const VALID_SHARE = 0.5;
@@ -118,14 +122,21 @@ export function isValidCube(rule, color, rel) {
 }
 
 // Centro del corpo e zona di arrivo dei cubi (davanti all'atleta, a portata):
-// quattro posizioni, al centro di ciascun quadrante, a ±slotX e ±slotY dal centro.
+// quattro posizioni, una per quadrante: ±slotX dal centro in orizzontale, la fila
+// alta a slotTop sopra il centro (più staccata, per non confonderla con le
+// frecce) e quella bassa a slotBottom sotto.
 export function arrivalFrame(body) {
   return {
     center: { x: 0, y: body.shoulderY - 0.08 },
     z: r3(-body.reachM * 0.72),
     slotX: r3(body.reachM * 0.38),
-    slotY: r3(body.reachM * 0.3),
+    slotTop: r3(body.reachM * 0.45),
+    slotBottom: r3(body.reachM * 0.3),
   };
+}
+
+export function levelMultiplier(level) {
+  return Math.min(MAX_MULTIPLIER, Math.max(1, level));
 }
 
 // Ruota un punto del piano (x destra, y alto) di deg gradi in senso antiorario.
@@ -143,7 +154,7 @@ export function generateCube(rule, body, rng = Math.random) {
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       for (const color of COLOR_KEYS) {
-        const local = { x: sx * frame.slotX, y: sy * frame.slotY };
+        const local = { x: sx * frame.slotX, y: sy > 0 ? frame.slotTop : -frame.slotBottom };
         const rel = rotatePoint(local, rule.rotationDeg);
         if (isValidCube(rule, color, rel) === wantValid) options.push({ color, quadrant: `${sy > 0 ? 'alto' : 'basso'}-${sx > 0 ? 'destra' : 'sinistra'}`, local });
       }
@@ -319,7 +330,6 @@ export function createFilterSeries({ settings, body, rng = Math.random }) {
       rotationDeg: rule.rotationDeg,
       prev: null,
       // Rotazione propria del cubo (solo grafica).
-      spin: { x: between(rng, [-2, 2]), y: between(rng, [-2, 2]) },
     });
     spawnedInRule += 1;
     spawnedTotal += 1;
@@ -329,7 +339,7 @@ export function createFilterSeries({ settings, body, rng = Math.random }) {
     cubes = cubes.filter(c => c !== cube);
     let points = 0;
     if (outcome === 'hit') {
-      points = pointsForStreak(streak) * cube.level;
+      points = pointsForStreak(streak) * levelMultiplier(cube.level);
       score += points;
       streak += 1;
       maxStreak = Math.max(maxStreak, streak);
@@ -479,7 +489,7 @@ export function createFilterSeries({ settings, body, rng = Math.random }) {
       state,
       events,
       completed,
-      cubes: cubes.map(c => ({ id: c.id, color: c.color, position: cubePositionAt(c, now), spin: c.spin, age: now - c.t0 })),
+      cubes: cubes.map(c => ({ id: c.id, color: c.color, position: cubePositionAt(c, now), age: now - c.t0 })),
     };
   }
 

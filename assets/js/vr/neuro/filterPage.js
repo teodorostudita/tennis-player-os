@@ -6,9 +6,9 @@ import { canReadModule, canWriteModule, loadCurrentAccess } from '../../cloud/ac
 import { getSelectedAthleteId, loadAccessibleAthletes } from '../../cloud/athlete.js?v=1.2.6';
 import { flushPendingVrSessions, saveVrDiagnostics, saveVrSession } from '../../cloud/vrTrainingCloud.js?v=1.3.18';
 import { moduleTitle } from '../../data/schema.js?v=1.2.6';
-import { LIVES, ROTATION_FROM, START_LEVELS, normalizeFilterSettings } from './filterDrill.js?v=1.3.27';
-import { createFilterTrainer } from './filterTrainer.js?v=1.3.27';
-import { isImmersiveVrSupported } from './flashTrainer.js?v=1.3.27';
+import { LIVES, ROTATION_FROM, START_LEVELS, normalizeFilterSettings } from './filterDrill.js?v=1.3.29';
+import { createFilterTrainer } from './filterTrainer.js?v=1.3.29';
+import { isImmersiveVrSupported } from './flashTrainer.js?v=1.3.29';
 
 const SETTINGS_KEY = 'tennisPlayerOS.vr.filterSettings.v1';
 const DIAGNOSTICS_KEY = 'tennisPlayerOS.vr.filterDiagnostics.v1';
@@ -190,8 +190,8 @@ async function renderPage(athlete) {
             </select>
           </label>
         </form>
-        <p class="vr-muted"><strong>Regola:</strong> i cubi arrivano dritti lungo la corsia in quattro posizioni, una per quadrante attorno alle due frecce. Ogni freccia indica i cubi del suo colore che arrivano da quella parte (destra o sinistra, sopra o sotto). Si colpiscono i cubi che rispettano almeno una delle due frecce; gli altri si lasciano passare. Quando ruota, ruota tutto insieme: frecce e quadranti (a 45° i cubi arrivano a rombo); vale la direzione che si vede.</p>
-        <p class="vr-muted"><strong>Punti e vite:</strong> ogni colpo giusto vale da +1 a +6 secondo la serie di colpi giusti consecutivi, moltiplicato per il livello (doppio al livello 2, triplo al 3 e così via). Un cubo sbagliato colpito o uno giusto lasciato passare costa una vita e azzera la serie. La regola cambia ogni 8 cubi; ogni 2 regole si sale di livello (cubi più veloci e più fitti). Si finisce a vite esaurite o dopo 200 cubi.</p>
+        <p class="vr-muted"><strong>Regola:</strong> i cubi arrivano dritti lungo la corsia in quattro posizioni, una per quadrante attorno alle due frecce. Ogni freccia indica i cubi del suo colore che arrivano da quella parte (destra o sinistra, sopra o sotto). Si colpiscono i cubi che rispettano almeno una delle due frecce; gli altri si lasciano passare. Quando ruota, ruota tutto il tunnel da cui escono i cubi, insieme alle frecce e ai quadranti (a 45° i cubi arrivano a rombo); i cubi restano dritti. Vale la direzione che si vede.</p>
+        <p class="vr-muted"><strong>Punti e vite:</strong> ogni colpo giusto vale da +1 a +6 secondo la serie di colpi giusti consecutivi, moltiplicato per il livello (doppio al livello 2, triplo al 3 e così via, fino a ×6 dal livello 6 in poi). Un cubo sbagliato colpito o uno giusto lasciato passare costa una vita e azzera la serie. La regola cambia ogni 8 cubi; ogni 2 regole si sale di livello (cubi più veloci e più fitti). Si finisce a vite esaurite o dopo 200 cubi.</p>
       </section>
 
       <section class="vr-card">

@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.29',
+    date: '2026-12-25',
+    title: 'VR Lab · Filtro: cubi dritti e tunnel che ruota',
+    details: [
+      'I cubi arrivano dritti, senza girare su sé stessi; la fila alta è più staccata dalle frecce.',
+      'Quando la regola ruota gira tutto il tunnel da cui escono i cubi, insieme alle frecce.',
+      'Il moltiplicatore dei punti si ferma a ×6 dal livello 6.',
+    ],
+  },
+  {
     version: '1.3.28',
     date: '2026-12-25',
     title: 'VR Lab · nuovo esercizio «Intercetta»',

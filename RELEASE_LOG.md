@@ -1,5 +1,15 @@
 # Tennis Player OS — Release Log
 
+## v1.3.29 — VR Lab · Filtro: cubi dritti, tunnel che ruota, moltiplicatore fino a ×6
+- Seconda serie di correzioni chieste da Teodoro dopo il confronto con il video di Cubes.
+- I cubi non girano più su sé stessi: arrivano dritti, con le facce orizzontali (tolta la rotazione casuale, anche dalla logica).
+- Fila alta più staccata: a 0,45 × portata sopra il centro (prima 0,30), la bassa resta a 0,30 sotto, per non confonderla con le frecce.
+- Nuovo tunnel di luce attorno all'asse dei cubi (telaio quadrato ogni 2 m, travi rosa e azzurre agli angoli, bianche a metà lato) al posto delle due strisce sul pavimento; il pavimento resta fermo come riferimento. Quando la regola ruota, il tunnel gira insieme al riquadro delle frecce e alla disposizione dei cubi (transizione di circa mezzo secondo); i cubi mantengono orientamento e traiettoria parallela. A serie ferma il tunnel torna dritto.
+- Punti: moltiplicatore di livello fermo a ×6 dal livello 6 in poi (prima cresceva senza limite).
+- `FILTER_DRILL_VERSION` = 3.
+- Verifica: simulazione Node (quadranti coerenti con la regola a 0°, 45° e 90°, traiettorie parallele, punti fino al livello 13 con ×6 massimo) e anteprima desktop con rotazione a 60°.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.28 — VR Lab: esercizio «Intercetta» (corrispettivo di Intercept)
 - Nuovo esercizio neuro ricavato dal video di Intercept fornito da Teodoro: pagina `vr-intercetta.html`, `drill_key` `neuro_intercept`, file `interceptDrill.js` (logica pura, testabile con Node), `interceptTrainer.js` (scena), `interceptPage.js` (pagina).
 - Meccanica: bersagli azzurri e arancioni arrivano lungo un tunnel a telaio (da 24 m alla linea rossa a 1 m). Si usano i due controller uno davanti all'altro: spara la mano più arretrata (grilletto di uno qualsiasi), nella direzione in cui punta; la distanza della mano avanti lungo la linea di tiro (5–70 cm) decide la profondità dello scoppio (1,5–22 m). Il mirino ad anello mostra punto, raggio d'effetto e distanza in metri.
