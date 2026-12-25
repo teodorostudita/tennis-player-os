@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.27',
+    date: '2026-12-25',
+    title: 'VR Lab · Filtro: come nell’originale',
+    details: [
+      'I cubi arrivano dritti, paralleli tra loro, in quattro posizioni attorno alle frecce.',
+      'Quando la regola ruota, ruota tutto: frecce e posizioni dei cubi insieme.',
+      'I punti si moltiplicano per il livello: doppi al livello 2, tripli al 3 e così via; i cubi accelerano a ogni livello.',
+    ],
+  },
+  {
     version: '1.3.26',
     date: '2026-12-25',
     title: 'VR Lab: nuovo esercizio «Retino»',

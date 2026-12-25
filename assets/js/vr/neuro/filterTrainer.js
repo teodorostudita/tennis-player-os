@@ -1,19 +1,21 @@
 // VR Lab · Filtro — rendering, controller, suoni e anteprima desktop.
 //
 // In VR il primo grilletto, con le braccia tese in avanti, calibra il corpo
-// (come Lampo). Poi i cubi arrivano da soli: si colpiscono con il controller
-// quelli indicati dalle due frecce sotto la corsia, si lasciano passare gli
-// altri. Nell'anteprima desktop si clicca sui cubi quando sono vicini.
+// (come Lampo). Poi i cubi arrivano da soli, dritti lungo la corsia, nei
+// quattro quadranti attorno al riquadro delle frecce: si colpiscono con il
+// controller quelli indicati dalle frecce, si lasciano passare gli altri. Quando
+// la regola ruota, ruotano insieme frecce e quadranti. Nell'anteprima desktop si
+// clicca sui cubi quando sono vicini.
 import * as THREE from 'three';
-import { createPanel } from '../hud.js?v=1.3.23';
-import { HAND_RADIUS_M, calibrateBody, defaultBody } from './targetEngine.js?v=1.3.23';
+import { createPanel } from '../hud.js?v=1.3.27';
+import { HAND_RADIUS_M, calibrateBody, defaultBody } from './targetEngine.js?v=1.3.27';
 import {
   COLORS,
   CUBE_SIZE_M,
   SPAWN_Z,
   arrivalFrame,
   createFilterSeries,
-} from './filterDrill.js?v=1.3.23';
+} from './filterDrill.js?v=1.3.27';
 
 const EYE_HEIGHT_DESKTOP = 1.7;
 const INTERRUPT_HOLD_S = 0.5;
@@ -142,16 +144,18 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
   );
   scene.add(portal);
 
-  // --- Regola: due riquadri con le frecce, ruotabili insieme -----------------------
+  // --- Regola: due riquadri con le frecce, al centro dei quattro quadranti --------
+  // I cubi passano attorno al riquadro: deve stare dentro lo spazio libero tra i
+  // quadranti (cubi a ±0,38 × portata in orizzontale e ±0,30 in verticale).
   let body = defaultBody(EYE_HEIGHT_DESKTOP);
   const ruleGroup = new THREE.Group();
-  const boxSize = 0.24;
+  const boxSize = 0.13;
   const boxes = [-1, 1].map(side => {
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(boxSize, boxSize),
       new THREE.MeshBasicMaterial({ transparent: true }),
     );
-    mesh.position.x = side * (boxSize / 2 + 0.03);
+    mesh.position.x = side * (boxSize / 2 + 0.01);
     ruleGroup.add(mesh);
     return mesh;
   });
@@ -161,8 +165,8 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
 
   function layoutBody() {
     const frame = arrivalFrame(body);
-    ruleGroup.position.set(0, frame.center.y - 0.62, -2.2);
-    ruleGroup.lookAt(0, body.shoulderY + 0.2, 0);
+    ruleGroup.position.set(0, frame.center.y, -2.2);
+    ruleGroup.lookAt(0, frame.center.y, 0);
     portal.position.set(0, frame.center.y + 0.35, SPAWN_Z - 0.3);
     shownRuleKey = ''; // lookAt azzera la rotazione: la regola va riapplicata
   }
@@ -459,7 +463,7 @@ export function createFilterTrainer({ host, settings, onSeriesComplete, onEnd, o
     return [
       { text: `${series.score} punti`, size: 1.25, weight: 800 },
       { text: livesText(), size: 0.9, color: '#3ddc84', weight: 700 },
-      { text: `Livello ${series.level} · serie ${series.streak}`, size: 0.66, color: MUTED },
+      { text: `Livello ${series.level} · punti ×${series.level} · serie ${series.streak}`, size: 0.66, color: MUTED },
       state === 'rule'
         ? { text: 'Nuova regola: guarda le frecce', size: 0.78, color: ACCENT, weight: 700 }
         : { text: vr ? 'Grip tenuto premuto: interrompi' : 'Esc: interrompi', size: 0.55, color: '#9fb1c9' },

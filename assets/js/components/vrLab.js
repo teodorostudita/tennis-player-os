@@ -130,7 +130,7 @@ const DRILL_VIEWS = [
     tag: 'Neuro · inibizione',
     accent: '#ff5fa8',
     page: './vr-filtro.html',
-    blurb: 'Cubi rosa e azzurri in arrivo: due frecce colorate dicono quali colpire (colore e lato), gli altri si lasciano passare. La regola cambia, la velocità cresce, le frecce ruotano.',
+    blurb: 'Cubi rosa e azzurri in arrivo: due frecce colorate dicono quali colpire (colore e lato), gli altri si lasciano passare. La regola cambia, la velocità e i punti crescono col livello, poi ruota tutto.',
     setup: 'In piedi · da fermi, braccia libere',
     metricLabel: 'Punti',
     better: 'high',

@@ -7,15 +7,18 @@
 // del corpo). Un cubo va colpito se rispetta almeno una delle due frecce;
 // tutti gli altri vanno lasciati passare.
 //
-//   colpito giusto  → punti (da +1 a +6 secondo la serie di colpi giusti)
+//   colpito giusto  → punti (da +1 a +6 secondo la serie di colpi giusti,
+//                     moltiplicati per il livello: doppi al 2, tripli al 3…)
 //   colpito sbagliato → errore di commissione, −1 vita, la serie riparte
 //   giusto non colpito → omissione, −1 vita, la serie riparte
 //   sbagliato lasciato passare → corretto (nessun punto)
 //
-// La regola cambia ogni 8 cubi (pausa di 1,5 s per leggerla). Ogni 2 regole si
-// sale di livello: cubi più veloci e più ravvicinati; dal livello impostato le
-// frecce ruotano insieme al loro riquadro e la direzione da usare è quella che
-// si vede. La serie finisce a vite esaurite o dopo 200 cubi.
+// I cubi arrivano in quattro posizioni, una per quadrante attorno al centro, e
+// viaggiano paralleli alla corsia (dritti verso l'atleta). La regola cambia ogni
+// 8 cubi (pausa di 1,5 s per leggerla). Ogni 2 regole si sale di livello: cubi
+// più veloci e più ravvicinati; dal livello impostato ruota tutto insieme, il
+// riquadro delle frecce e la disposizione dei cubi (a 45° i quattro quadranti
+// diventano un rombo). La serie finisce a vite esaurite o dopo 200 cubi.
 
 import {
   between,
@@ -24,10 +27,10 @@ import {
   r1,
   r3,
   roundOrNull,
-} from './targetEngine.js?v=1.3.23';
+} from './targetEngine.js?v=1.3.27';
 
 export const FILTER_DRILL_KEY = 'neuro_filter';
-export const FILTER_DRILL_VERSION = 1;
+export const FILTER_DRILL_VERSION = 2;
 
 export const COLORS = Object.freeze({
   pink: { label: 'rosa', hex: 0xff2d95, css: '#ff2d95' },
@@ -43,7 +46,7 @@ export const CUBES_PER_RULE = 8;
 export const RULES_PER_LEVEL = 2;
 export const RULE_PAUSE_S = 1.5;
 export const MAX_POINTS = 6;
-const BOUNDARY_MARGIN_M = 0.08;
+const SLOT_JITTER_M = 0.03;
 const PASSED_BEHIND_M = 0.45; // oltre il piano di arrivo: il cubo è passato
 const VALID_SHARE = 0.5;
 
@@ -62,7 +65,7 @@ export const ROTATION_FROM = Object.freeze({
 export function levelParams(level) {
   const l = Math.max(1, level) - 1;
   return {
-    speed: r3(3.2 * 1.08 ** l), // m/s
+    speed: r3(3.2 * 1.1 ** l), // m/s
     interval: r3(Math.max(0.42, 1.1 * 0.91 ** l)), // s tra un cubo e l'altro
   };
 }
@@ -114,44 +117,55 @@ export function isValidCube(rule, color, rel) {
   return rule.arrows.some(a => a.color === color && rel.x * a.vector.x + rel.y * a.vector.y > 0);
 }
 
-function farFromBoundaries(rule, rel) {
-  return rule.arrows.every(a => Math.abs(rel.x * a.vector.x + rel.y * a.vector.y) >= BOUNDARY_MARGIN_M);
-}
-
-// Centro del corpo e zona di arrivo dei cubi (davanti all'atleta, a portata).
+// Centro del corpo e zona di arrivo dei cubi (davanti all'atleta, a portata):
+// quattro posizioni, al centro di ciascun quadrante, a ±slotX e ±slotY dal centro.
 export function arrivalFrame(body) {
   return {
     center: { x: 0, y: body.shoulderY - 0.08 },
     z: r3(-body.reachM * 0.72),
-    halfWidth: r3(body.reachM * 0.62),
-    halfHeight: r3(body.reachM * 0.5),
+    slotX: r3(body.reachM * 0.38),
+    slotY: r3(body.reachM * 0.3),
   };
 }
 
-// Sceglie colore e punto di arrivo; validità decisa prima (circa metà giusti).
+// Ruota un punto del piano (x destra, y alto) di deg gradi in senso antiorario.
+export function rotatePoint(p, deg) {
+  const a = (deg * Math.PI) / 180;
+  return { x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a) };
+}
+
+// Sceglie quadrante e colore; validità decisa prima (circa metà giusti). La
+// disposizione dei quadranti ruota insieme al riquadro delle frecce.
 export function generateCube(rule, body, rng = Math.random) {
   const frame = arrivalFrame(body);
   const wantValid = rng() < VALID_SHARE;
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    const color = COLOR_KEYS[Math.floor(rng() * 2)];
-    const rel = {
-      x: between(rng, [-frame.halfWidth, frame.halfWidth]),
-      y: between(rng, [-frame.halfHeight, frame.halfHeight]),
-    };
-    if (Math.hypot(rel.x, rel.y) < 0.12) continue; // non addosso al centro
-    if (!farFromBoundaries(rule, rel)) continue;
-    if (isValidCube(rule, color, rel) !== wantValid) continue;
-    return {
-      color,
-      valid: wantValid,
-      rel: { x: r3(rel.x), y: r3(rel.y) },
-      arrival: { x: r3(frame.center.x + rel.x), y: r3(frame.center.y + rel.y), z: frame.z },
-    };
+  const options = [];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const color of COLOR_KEYS) {
+        const local = { x: sx * frame.slotX, y: sy * frame.slotY };
+        const rel = rotatePoint(local, rule.rotationDeg);
+        if (isValidCube(rule, color, rel) === wantValid) options.push({ color, quadrant: `${sy > 0 ? 'alto' : 'basso'}-${sx > 0 ? 'destra' : 'sinistra'}`, local });
+      }
+    }
   }
-  return null;
+  if (!options.length) return null;
+  const pick = options[Math.floor(rng() * options.length)];
+  const local = {
+    x: pick.local.x + between(rng, [-SLOT_JITTER_M, SLOT_JITTER_M]),
+    y: pick.local.y + between(rng, [-SLOT_JITTER_M, SLOT_JITTER_M]),
+  };
+  const rel = rotatePoint(local, rule.rotationDeg);
+  return {
+    color: pick.color,
+    valid: wantValid,
+    quadrant: pick.quadrant,
+    rel: { x: r3(rel.x), y: r3(rel.y) },
+    arrival: { x: r3(frame.center.x + rel.x), y: r3(frame.center.y + rel.y), z: frame.z },
+  };
 }
 
-// Il cubo parte vicino al centro lontano e si apre verso il suo punto di arrivo.
+// Il cubo viaggia dritto lungo la corsia, parallelo agli altri, fino al suo punto di arrivo.
 export function cubePositionAt(cube, t) {
   const s = (t - cube.t0) / cube.travelS;
   return {
@@ -286,7 +300,7 @@ export function createFilterSeries({ settings, body, rng = Math.random }) {
     const generated = generateCube(rule, body, rng);
     if (!generated) return;
     const { speed } = levelParams(level);
-    const spawnPoint = { x: r3(generated.rel.x * 0.08), y: r3(frame.center.y + 0.35), z: SPAWN_Z };
+    const spawnPoint = { x: generated.arrival.x, y: generated.arrival.y, z: SPAWN_Z };
     const distance = Math.hypot(
       generated.arrival.x - spawnPoint.x,
       generated.arrival.y - spawnPoint.y,
@@ -315,7 +329,7 @@ export function createFilterSeries({ settings, body, rng = Math.random }) {
     cubes = cubes.filter(c => c !== cube);
     let points = 0;
     if (outcome === 'hit') {
-      points = pointsForStreak(streak);
+      points = pointsForStreak(streak) * cube.level;
       score += points;
       streak += 1;
       maxStreak = Math.max(maxStreak, streak);
@@ -333,6 +347,7 @@ export function createFilterSeries({ settings, body, rng = Math.random }) {
       color: cube.color,
       valid: cube.valid,
       rel: cube.rel,
+      quadrant: cube.quadrant,
       speed: cube.speed,
       outcome,
       points,

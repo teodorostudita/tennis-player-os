@@ -1,5 +1,16 @@
 # Tennis Player OS — Release Log
 
+## v1.3.27 — VR Lab · Filtro: traiettorie parallele, rotazione di tutto, punti per livello
+- Correzioni richieste da Teodoro dopo il confronto con il video di Cubes.
+- Traiettorie: i cubi viaggiano dritti lungo la corsia, paralleli tra loro, dal punto di partenza lontano (stessa x e y dell'arrivo) fino all'atleta. Prima partivano dal centro e si aprivano verso il loro punto.
+- Posizioni: quattro, una per quadrante attorno al centro (±0,38 × portata in orizzontale, ±0,30 in verticale, più ±3 cm casuali), come nel video. Prima il punto di arrivo era casuale nel rettangolo.
+- Rotazione: ruota tutto insieme, il riquadro delle frecce e la disposizione dei quadranti (a 45° i cubi arrivano a rombo: sopra, sotto, destra, sinistra). La regola resta quella che si vede. Il riquadro delle frecce ora è al centro dei quadranti, a 2,2 m, con riquadri da 13 cm, così i cubi gli passano attorno.
+- Punti: quelli della serie di colpi giusti (+1…+6) moltiplicati per il livello (doppi al 2, tripli al 3…). Il pannello in VR mostra «punti ×N».
+- Velocità: crescita per livello portata da +8% a +10% (3,2 m/s al livello 1, 4,7 al 5, 7,5 al 10).
+- `FILTER_DRILL_VERSION` = 2 nelle impostazioni salvate; ogni prova registra anche il quadrante. I punteggi nuovi non sono confrontabili con quelli della versione 1 (moltiplicatore di livello).
+- Verifica: simulazione Node (quadranti a 0°, 45° e 90°, coerenza con la regola, 49% cubi giusti, x e y costanti durante il volo, punti per livello fino al 13) e serie in anteprima desktop con rotazione e salvataggio fittizio.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.26 — VR Lab: esercizio «Retino» (corrispettivo di Firefly)
 - Quinto esercizio neuro, ricavato dal video di Firefly di Reflexion GO fornito da Teodoro (25/12). Nome, grafica, suoni e punteggi nostri.
 - Nuovi file `assets/js/vr/neuro/fireflyDrill.js` (volo delle lucciole, estensione del retino, prese, macchina a stati, riepilogo; funzioni pure), `fireflyTrainer.js` (Three.js, gabbia, lucciola con scia, due retini sui controller, anteprima desktop con clic), `fireflyPage.js` e pagina `vr-retino.html`.
