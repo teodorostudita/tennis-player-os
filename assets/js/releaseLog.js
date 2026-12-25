@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.30',
+    date: '2026-12-25',
+    title: 'VR Lab · nuovo esercizio «Rimbalzo»',
+    details: [
+      'Un fotone rimbalza sulle pareti e finisce in uno dei contenitori attorno a te, anche alle spalle: toccalo appena si accende.',
+      'Suono in 3D: segui il fotone anche con le orecchie, il contenitore acceso ti richiama finché non lo tocchi.',
+      'Il riepilogo mostra i tempi davanti, ai lati e dietro.',
+    ],
+  },
+  {
     version: '1.3.29',
     date: '2026-12-25',
     title: 'VR Lab · Filtro: cubi dritti e tunnel che ruota',

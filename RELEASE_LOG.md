@@ -1,5 +1,16 @@
 # Tennis Player OS — Release Log
 
+## v1.3.30 — VR Lab: esercizio «Rimbalzo» (corrispettivo di Photon)
+- Nuovo esercizio neuro ricavato dal video di Photon fornito da Teodoro: pagina `vr-rimbalzo.html`, `drill_key` `neuro_bounce`, file `bounceDrill.js` (logica pura, testabile con Node), `bounceTrainer.js` (scena), `bouncePage.js` (pagina). Lampo resta invariato: è un test di reazione semplice, con il suo storico, non un clone di Photon.
+- Meccanica (dal video): contenitori ottagonali attorno all'atleta a 0,9 × portata (8 davanti entro ±80°, oppure 12 tutto attorno di cui un terzo oltre i 100°, alle spalle), distanziati di almeno 30°. Un fotone rimbalza sulle pareti di una stanza 6 × 6 m (la scia cambia colore a ogni rimbalzo: rosso, giallo, verde, azzurro, blu, viola) e finisce in un contenitore, che si accende di anelli arancioni pulsanti: va toccato con una mano. Il fotone successivo riparte dal contenitore appena toccato.
+- Suono posizionale 3D (Web Audio, HRTF, listener sulla camera): ronzio del fotone in volo, «tic» nel punto di ogni rimbalzo, richiamo a intermittenza (ogni 0,32 s) dal contenitore acceso finché non viene toccato. Il video non ha traccia audio: i suoni sono progettati da noi.
+- Punti: da 100 (tocco istantaneo) a 1, calando linearmente in 3 s; oltre, fotone perso. Velocità 4,5 → 9 m/s e rimbalzi da 1–2 a 3–4 col passare della serie.
+- Impostazioni: durata 60 s / 90 s / 2 min; contenitori davanti o tutto attorno.
+- Riepilogo: punti, presi, persi, tempo mediano / medio / migliore dall'arrivo al tocco, tempo mediano per zona (davanti ≤45°, lati ≤105°, dietro).
+- Plancia VR Lab: scheda, icona, storico con tabella.
+- Verifica: simulazioni Node (giocatori rapido e lento, layout davanti e attorno) e serie completa di 60 s in anteprima con salvataggio fittizio; pagina e plancia senza errori in console.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.29 — VR Lab · Filtro: cubi dritti, tunnel che ruota, moltiplicatore fino a ×6
 - Seconda serie di correzioni chieste da Teodoro dopo il confronto con il video di Cubes.
 - I cubi non girano più su sé stessi: arrivano dritti, con le facce orizzontali (tolta la rotazione casuale, anche dalla logica).
