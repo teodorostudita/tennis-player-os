@@ -1,5 +1,17 @@
 # Tennis Player OS — Release Log
 
+## v1.3.28 — VR Lab: esercizio «Intercetta» (corrispettivo di Intercept)
+- Nuovo esercizio neuro ricavato dal video di Intercept fornito da Teodoro: pagina `vr-intercetta.html`, `drill_key` `neuro_intercept`, file `interceptDrill.js` (logica pura, testabile con Node), `interceptTrainer.js` (scena), `interceptPage.js` (pagina).
+- Meccanica: bersagli azzurri e arancioni arrivano lungo un tunnel a telaio (da 24 m alla linea rossa a 1 m). Si usano i due controller uno davanti all'altro: spara la mano più arretrata (grilletto di uno qualsiasi), nella direzione in cui punta; la distanza della mano avanti lungo la linea di tiro (5–70 cm) decide la profondità dello scoppio (1,5–22 m). Il mirino ad anello mostra punto, raggio d'effetto e distanza in metri.
+- Colore del colpo: destra dietro = azzurro, sinistra dietro = arancio (si cambia scambiando le mani). Lo scoppio (raggio 0,35 m + 2,5 cm per metro) distrugge solo i bersagli del suo colore; colpo a 32 m/s, pausa minima 0,3 s tra due colpi.
+- Punti: 1 per bersaglio intercettato entro 6 m, 2 entro 12 m, 3 oltre. Livello +1 ogni 15 s: velocità 3·1,1^(L−1) m/s, intervallo max(0,35; 1,6·0,88^(L−1)) s, bersagli insieme 1 + ⌊0,75·(L−1)⌋ (massimo 10).
+- Impostazioni: durata 90 s / 2 min / 3 min; partenza livello 1, 3 o 5. Fine a tempo scaduto o dopo 200 bersagli.
+- Riepilogo: punti, livello raggiunto, colpiti, sfuggiti, colpi a segno (%), colpi con colore sbagliato, distanza media e massima delle intercettazioni, errore di profondità (media e mediana in cm, nelle colonne `mean_error_cm` / `median_error_cm`).
+- Anteprima desktop: mira col mouse, rotella = profondità, clic sinistro = azzurro, clic destro = arancio.
+- Plancia VR Lab: scheda, icona, scheda dello storico con tabella.
+- Verifica: simulazioni Node (tiratori preciso, ±1 m, ±3 m, lento) e serie completa di 90 s in anteprima con tiratore automatico e salvataggio fittizio (300 punti, livello 10, 12 colpi di colore sbagliato voluti); pagina e plancia senza errori in console.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.27 — VR Lab · Filtro: traiettorie parallele, rotazione di tutto, punti per livello
 - Correzioni richieste da Teodoro dopo il confronto con il video di Cubes.
 - Traiettorie: i cubi viaggiano dritti lungo la corsia, paralleli tra loro, dal punto di partenza lontano (stessa x e y dell'arrivo) fino all'atleta. Prima partivano dal centro e si aprivano verso il loro punto.

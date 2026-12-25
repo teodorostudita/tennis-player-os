@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.28',
+    date: '2026-12-25',
+    title: 'VR Lab · nuovo esercizio «Intercetta»',
+    details: [
+      'Bersagli azzurri e arancioni lungo un tunnel: si spara con la mano dietro, la mano avanti decide quanto lontano scoppia il colpo.',
+      'La mano che sta dietro decide il colore: destra = azzurro, sinistra = arancio.',
+      'Più lontano intercetti, più punti; ogni 15 secondi bersagli più veloci e più numerosi.',
+    ],
+  },
+  {
     version: '1.3.27',
     date: '2026-12-25',
     title: 'VR Lab · Filtro: come nell’originale',
