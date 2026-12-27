@@ -1710,3 +1710,11 @@ body[data-tpos-route="drills"] .drills-measurement-kpis strong {
     grid-template-columns:1fr;
   }
 }
+
+/* Drills · Misurazioni: accesso alla pagina Velocità servizio. */
+.drills-serve-speed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; padding: 18px; }
+.drills-serve-speed > div { flex: 1 1 260px; }
+.drills-serve-speed h3 { margin: 0 0 4px; }
+.drills-serve-speed p { margin: 0; color: var(--muted); }
+.drills-serve-speed .button { text-decoration: none; }
+.drills-serve-speed-tag { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--drills); font-size: .72rem; vertical-align: middle; }

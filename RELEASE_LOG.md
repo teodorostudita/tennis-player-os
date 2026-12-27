@@ -1,5 +1,13 @@
 # Tennis Player OS — Release Log
 
+## v1.3.35 — Velocità servizio (prototipo)
+- Nuova pagina autonoma `servizio-velocita.html`, senza accesso e senza dati cloud, aperta dalla nuova scheda in Drills · Misurazioni. Stima la velocità del servizio da un video dell'iPhone (Slo-mo 240/120 fps) ripreso dall'angolo di fondo dalla parte di chi risponde: non serve spazio a lato della rete.
+- `assets/js/serve/videoTiming.js`: istanti reali dei fotogrammi letti dalle tabelle MP4/MOV (stts, ctts, elst). Se iOS converte lo Slo-mo, il rallentamento (2×, 4×, 8×) si indica a mano.
+- `assets/js/serve/serveSpeed.js`: calibrazione (omografia su almeno 4 incroci di righe), punto di rimbalzo a terra, velocità iniziale con la simulazione di `ballFlight.js` (aria e rotazione) e margine d'errore.
+- `assets/js/serve/servePage.js`: fotogramma per fotogramma, zoom, impatto e rimbalzo, dati di chi serve, elenco delle misure. Il video non viene caricato online; elenco solo in localStorage.
+- Verifica: Node (velocità ritrovata per 9 servizi simulati da 110 a 200 km/h) e anteprima con video sintetico a 240 fps (170 km/h simulati → 170 ± 5). Non ancora provato con video reali su iPhone.
+- Nessuna migration, nessuna Edge Function.
+
 ## v1.3.34 — VR Lab: esercizio «Raggi» (corrispettivo di Spokes)
 - Nuovo esercizio neuro ricavato dal video di Spokes fornito da Teodoro: pagina `vr-raggi.html`, `drill_key` `neuro_spokes`, file `spokesDrill.js` (logica pura, testabile con Node), `spokesTrainer.js` (scena), `spokesPage.js` (pagina). Nessuna migration. Con questo sono coperti tutti gli esercizi di Reflexion GO tranne Passing (escluso).
 - Meccanica (dal video): ogni mano ha una sfera di uno tra 5 colori. Dal fondo (7 m) arrivano tripodi che ruotano: sfera centrale e tre bracci da 19 cm. Il centro ha lo stesso colore di un solo braccio: va toccato quello, con la mano di quel colore. Gli altri due bracci hanno colori diversi e nel 65% dei casi uno è quello dell'altra mano. Toccare il centro non conta.

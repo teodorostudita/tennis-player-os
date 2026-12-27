@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.35',
+    date: '2026-12-27',
+    title: 'Velocità servizio (prototipo)',
+    details: [
+      'In Drills · Misurazioni c’è una nuova pagina di prova: stima la velocità del servizio da un video in Slo-mo dell’iPhone.',
+      'Il telefono va nell’angolo di fondo dalla parte di chi risponde; si toccano le righe, l’impatto e il rimbalzo.',
+      'Il video resta sul telefono e non viene caricato online.',
+    ],
+  },
+  {
     version: '1.3.34',
     date: '2026-12-27',
     title: 'VR Lab: nuovo esercizio «Raggi»',

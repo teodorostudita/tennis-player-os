@@ -611,6 +611,14 @@ function renderMeasurements(container, state, store) {
       <span class="drills-result-count">${protocols.length} protocolli · ${records.length} rilevazioni</span>
     </section>
 
+    <section class="panel drills-serve-speed">
+      <div>
+        <h3>Velocità servizio <span class="drills-serve-speed-tag">Prototipo</span></h3>
+        <p>Stima i km/h da un video in Slo-mo dell’iPhone, ripreso dall’angolo di fondo dalla parte di chi risponde. Il video resta sul dispositivo.</p>
+      </div>
+      <a class="button button-primary" href="./servizio-velocita.html">Misura un servizio</a>
+    </section>
+
     <section class="drills-measurements-layout">
       <aside class="panel drills-measurement-list-panel">
         <div class="panel-header"><h3>Protocolli</h3><p>Struttura stabile del test.</p></div>
