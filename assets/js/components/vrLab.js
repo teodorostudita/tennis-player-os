@@ -23,6 +23,8 @@ import { DURATIONS as PORTALS_DURATIONS, FIELDS as PORTALS_FIELDS, PORTALS_DRILL
 import { DURATIONS as PURSUE_DURATIONS, FIELDS as PURSUE_FIELDS, PURSUE_DRILL_KEY, SIZES as PURSUE_SIZES, SPEEDS as PURSUE_SPEEDS } from '../vr/neuro/pursueDrill.js?v=1.3.33';
 import { FIELDS as SPOKES_FIELDS, SPOKES_DRILL_KEY, START_LEVELS as SPOKES_START_LEVELS } from '../vr/neuro/spokesDrill.js?v=1.3.34';
 import { DURATIONS as INTERCEPT_DURATIONS, INTERCEPT_DRILL_KEY, START_LEVELS as INTERCEPT_START_LEVELS } from '../vr/neuro/interceptDrill.js?v=1.3.28';
+import { ROUNDS as TRACKS_ROUNDS, TARGETS as TRACKS_TARGETS, TRACKS_DRILL_KEY } from '../vr/vision/tracksDrill.js?v=1.3.36';
+import { GLANCE_DRILL_KEY, PATHS as GLANCE_PATHS, SIZES as GLANCE_SIZES, TRIALS as GLANCE_TRIALS } from '../vr/vision/glanceDrill.js?v=1.3.36';
 
 // Modulo 13 · VR Lab (v1.3.22): plancia degli esercizi, albo dei record per
 // esercizio e variante, diario delle serie e storico dettagliato per esercizio.
@@ -80,6 +82,8 @@ const ICONS = {
   pursue: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 38c4-16 10-20 14-12s8 6 11-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 5"/><circle cx="34" cy="15" r="10" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="34" cy="15" r="4" fill="currentColor"/></svg>',
   spokes: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 26V11M24 26l13 9M24 26l-13 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="26" r="5.5" fill="currentColor"/><circle cx="24" cy="10" r="5.5" fill="currentColor"/><circle cx="38" cy="36" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="10" cy="36" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
   intercept: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="30" cy="18" r="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="30" cy="18" r="2.5" fill="currentColor"/><path d="M8 40l14-14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M14 40h-6v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  tracks: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="13" cy="14" r="6" fill="currentColor"/><circle cx="35" cy="33" r="6" fill="currentColor"/><circle cx="36" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="36" r="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M18 19l11 9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 5"/></svg>',
+  glance: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M38 18a12 12 0 1 0 0 12" fill="none" stroke="currentColor" stroke-width="6"/><path d="M3 18h7M3 30h7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
   height: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 44V12h10v32M33 44V6h10v38" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="14" r="3" fill="currentColor"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm-4 1h4v3a3 3 0 0 1-3 3H3V4Zm18 0h-4v3a3 3 0 0 0 3 3h1V4ZM10 14h4v3h3v3H7v-3h3v-3Z" fill="currentColor"/></svg>',
 };
@@ -93,6 +97,25 @@ function pursueVariant(s) {
 function spokesVariant(s) {
   const { start, field } = s.settings || {};
   return `ritmo ${(SPOKES_START_LEVELS[start]?.label || '—').toLowerCase()} · ${(SPOKES_FIELDS[field]?.label || '—').split(' (')[0].toLowerCase()}`;
+}
+
+function tracksVariant(s) {
+  const { targets, rounds } = s.settings || {};
+  return `${TRACKS_TARGETS[targets]?.label || '—'} · ${(TRACKS_ROUNDS[rounds]?.label || '—').split(' (')[0]}`;
+}
+
+function glanceVariant(s) {
+  const { size, paths, trials } = s.settings || {};
+  const short = item => (item?.label || '—').split(' (')[0].toLowerCase();
+  return `anello ${short(GLANCE_SIZES[size])} · ${short(GLANCE_PATHS[paths])} · ${short(GLANCE_TRIALS[trials])}`;
+}
+
+function metersPerSecond(value) {
+  return value == null ? '—' : `${Number(value).toFixed(2).replace('.', ',')} m/s`;
+}
+
+function degreesPerSecond(value) {
+  return value == null ? '—' : `${Math.round(value)}°/s`;
 }
 
 const DRILL_VIEWS = [
@@ -287,6 +310,38 @@ const DRILL_VIEWS = [
     value: s => num(s.summary?.score),
     format: v => `${Math.round(v)} pt`,
     variant: s => `${INTERCEPT_DURATIONS[s.settings?.duration]?.label || '—'} · partenza ${(INTERCEPT_START_LEVELS[s.settings?.start]?.label || '—').toLowerCase()}`,
+  },
+  {
+    id: 'tracks',
+    key: TRACKS_DRILL_KEY,
+    name: 'Tracce',
+    tag: 'Vista · più oggetti',
+    accent: '#d9e64a',
+    page: './vr-tracce.html',
+    blurb: 'Otto palle identiche: alcune si illuminano, poi tutte si muovono e rimbalzano. Seguile insieme con lo sguardo e, quando si fermano, indica quelle giuste. La velocità si adatta a te.',
+    setup: 'Da fermi · in piedi o seduti',
+    metricLabel: 'Velocità seguita',
+    better: 'high',
+    unit: 'm/s',
+    value: s => num(s.summary?.thresholdMps),
+    format: metersPerSecond,
+    variant: tracksVariant,
+  },
+  {
+    id: 'glance',
+    key: GLANCE_DRILL_KEY,
+    name: 'Colpo d’occhio',
+    tag: 'Vista · dettaglio in moto',
+    accent: '#ff7a59',
+    page: './vr-colpo-docchio.html',
+    blurb: 'Una palla attraversa il campo visivo con un anello aperto da un lato: seguila con gli occhi e indica l’apertura con la levetta. Più leggi bene, più la palla va veloce.',
+    setup: 'Da fermi · in piedi o seduti',
+    metricLabel: 'Velocità letta',
+    better: 'high',
+    unit: '°/s',
+    value: s => num(s.summary?.thresholdDps),
+    format: degreesPerSecond,
+    variant: glanceVariant,
   },
   {
     id: 'height',
@@ -778,6 +833,32 @@ const TABLES = {
       <td class="num hide-mobile">${s.summary?.wrongColorShots ?? '—'}</td>
       <td class="hide-mobile">${escapeHtml(INTERCEPT_DURATIONS[s.settings?.duration]?.label || '—')} · ${escapeHtml((INTERCEPT_START_LEVELS[s.settings?.start]?.label || '—').toLowerCase())}</td>`,
     note: 'Punti: 1 per bersaglio intercettato entro 6 m, 2 entro 12 m, 3 più lontano. Colpi a segno: colpi che hanno distrutto almeno un bersaglio. Errore di profondità: mediana della distanza, lungo la linea di tiro, tra lo scoppio e il bersaglio del suo colore; più basso è meglio.',
+  },
+  tracks: {
+    head: '<th>Data</th><th>Velocità seguita</th><th>Palle giuste</th><th class="hide-mobile">Giri perfetti</th><th class="hide-mobile">Più veloce riuscito</th><th class="hide-mobile">Impostazioni</th>',
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num"><strong>${metersPerSecond(s.summary?.thresholdMps)}</strong>${recordCell(s)}${interruptedNote(s)}</td>
+      <td class="num">${s.summary?.ballsPct == null ? '—' : `${Math.round(s.summary.ballsPct)}%`}</td>
+      <td class="num hide-mobile">${s.summary?.perfectRounds ?? '—'} su ${s.summary?.trialCount ?? '—'}</td>
+      <td class="num hide-mobile">${metersPerSecond(s.summary?.bestSpeedMps)}</td>
+      <td class="hide-mobile">${escapeHtml(tracksVariant(s))}</td>`,
+    note: 'Velocità seguita: quella a cui riesci a seguire tutte le palle circa una volta su due (media della seconda metà della serie). Giri perfetti: tutte le palle indicate giuste.',
+  },
+  glance: {
+    head: '<th>Data</th><th>Velocità letta</th><th>Risposte giuste</th><th class="hide-mobile">Più veloce letta</th><th class="hide-mobile">Verso sinistra · destra</th><th class="hide-mobile">Tempo di risposta</th><th class="hide-mobile">Impostazioni</th>',
+    row: s => {
+      const pct = value => (value == null ? '—' : `${Math.round(value)}%`);
+      return `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num"><strong>${degreesPerSecond(s.summary?.thresholdDps)}</strong>${recordCell(s)}${interruptedNote(s)}</td>
+      <td class="num">${pct(s.summary?.accuracyPct)}</td>
+      <td class="num hide-mobile">${degreesPerSecond(s.summary?.bestSpeedDps)}</td>
+      <td class="num hide-mobile">${pct(s.summary?.toLeftPct)} · ${pct(s.summary?.toRightPct)}</td>
+      <td class="num hide-mobile">${ms(s.summary?.medianResponseMs)}</td>
+      <td class="hide-mobile">${escapeHtml(glanceVariant(s))}</td>`;
+    },
+    note: 'Velocità letta: velocità angolare della palla a cui leggi ancora l’apertura circa 7 volte su 10. Verso sinistra · destra: risposte giuste secondo la direzione della palla. A caso si indovina una volta su quattro.',
   },
   height: {
     head: '<th>Data</th><th>Esercizio</th><th class="hide-mobile">Quota</th><th class="hide-mobile">Disturbi</th><th>Tempo medio</th><th>Precisione</th><th class="hide-mobile">Costo della paura</th><th class="hide-mobile">Oscillazione</th>',

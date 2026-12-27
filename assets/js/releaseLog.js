@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.36',
+    date: '2026-12-27',
+    title: 'VR Lab: due esercizi per la vista',
+    details: [
+      '«Tracce»: segui insieme più palle tra otto identiche in movimento e indicale quando si fermano.',
+      '«Colpo d’occhio»: una palla attraversa il campo visivo, leggi da che parte è aperto l’anello che porta sopra.',
+      'In entrambi la velocità si adatta all’atleta: il risultato è la velocità che riesce a seguire o a leggere.',
+    ],
+  },
+  {
     version: '1.3.35',
     date: '2026-12-27',
     title: 'Velocità servizio (prototipo)',

@@ -1,5 +1,14 @@
 # Tennis Player OS — Release Log
 
+## v1.3.36 — VR Lab: due esercizi per la vista, «Tracce» e «Colpo d'occhio»
+- Primi due esercizi visivi fuori dalla serie Reflexion GO, su abilità non ancora allenate nel modulo. Nuova cartella `assets/js/vr/vision/`. Nessuna migration.
+- **Tracce** (`vr-tracce.html`, `drill_key` `vision_tracks`): inseguimento visivo di più oggetti. Otto palle identiche in un volume di 4 × 2,2 × 1,8 m a 4,2 m; 2, 3 o 4 si illuminano per 2 s, poi tutte si muovono per 7 s a velocità costante rimbalzando su pareti e tra loro; da ferme si indicano col raggio e il grilletto. 8 o 15 giri. Risultato: velocità (m/s) a cui si seguono tutte circa una volta su due.
+- **Colpo d'occhio** (`vr-colpo-docchio.html`, `drill_key` `vision_glance`): acuità visiva dinamica. Una palla percorre 44° di campo visivo con sopra un anello di Landolt aperto su uno di quattro lati; si risponde con la levetta. Anello con apertura di 30, 20 o 12 primi d'arco, traiettorie orizzontali o in tutte le direzioni, 24 o 40 palle. Risultato: velocità (°/s) a cui si legge l'apertura circa 7 volte su 10. Si adatta la velocità e non la dimensione, perché la risoluzione del visore non permette anelli sempre più piccoli.
+- `staircase.js`: scala adattiva comune (passi larghi fino al primo errore, poi stretti); la soglia è la media geometrica della seconda metà della serie.
+- `visionTrainer.js` e `visionPage.js`: scena, controller, anteprima desktop, diagnostica e pagina comuni ai due esercizi; ogni esercizio aggiunge solo logica, vista e testi.
+- Calibrazione con il solo sguardo (niente braccia tese). Colpo d'occhio usa risoluzione 1,3× e foveazione spenta per la nitidezza.
+- Verifica: Node (atleti simulati con limite noto: Tracce lo ritrova entro circa il 20%, Colpo d'occhio lo stima circa il 10% più basso) e anteprima desktop con salvataggio finto. Non ancora provati sul visore: da confermare nitidezza dell'anello, fluidità e velocità di partenza.
+
 ## v1.3.35 — Velocità servizio (prototipo)
 - Nuova pagina autonoma `servizio-velocita.html`, senza accesso e senza dati cloud, aperta dalla nuova scheda in Drills · Misurazioni. Stima la velocità del servizio da un video dell'iPhone (Slo-mo 240/120 fps) ripreso dall'angolo di fondo dalla parte di chi risponde: non serve spazio a lato della rete.
 - `assets/js/serve/videoTiming.js`: istanti reali dei fotogrammi letti dalle tabelle MP4/MOV (stts, ctts, elst). Se iOS converte lo Slo-mo, il rallentamento (2×, 4×, 8×) si indica a mano.
