@@ -1,5 +1,16 @@
 # Tennis Player OS — Release Log
 
+## v1.3.32 — VR Lab: esercizio «Portali» (corrispettivo di Portals)
+- Nuovo esercizio neuro ricavato dal video di Portals fornito da Teodoro: pagina `vr-portali.html`, `drill_key` `neuro_portals`, file `portalsDrill.js` (logica pura, testabile con Node), `portalsTrainer.js` (scena), `portalsPage.js` (pagina). Nessuna migration.
+- Meccanica (dal video): ogni mano tiene una sfera colorata e il grilletto la fa passare all'altro colore (sinistra verde ↔ rosso, destra viola ↔ blu; un pallino sotto la sfera mostra il colore alternativo). Attorno all'atleta si aprono portali colorati (tra 2,2 e 3,2 m, campo ±50° oppure ±100°); dopo 0,85 → 0,45 s ne esce una sfera dello stesso colore che vola su una curva (di lato o in alto) fino a portata di braccio (0,8 × portata) e prosegue per 0,7 m prima di sparire. Va toccata con la mano che in quel momento ha il suo colore.
+- Punti come nell'originale: ogni presa vale quanto il moltiplicatore, +1 ogni 5 prese di fila; colore sbagliato o sfera persa riportano a ×1. Moltiplicatore fermato a ×10 (nell'originale sale oltre ×15).
+- Difficoltà col passare della serie: intervallo tra portali 1,5 → 0,45 s, fino a 5 sfere insieme, velocità 2,2 → 4,4 m/s. Durata 60 / 90 / 120 s.
+- Contatto calcolato sul segmento percorso da mano e sfera nello stesso fotogramma (le sfere sono in movimento).
+- Suono posizionale (HRTF): apertura del portale, uscita della sfera, presa (più acuta col moltiplicatore), errore di colore, sfera persa; ogni colore ha la sua nota. Vibrazione del controller alla presa, all'errore e al cambio colore.
+- Riepilogo: punti, prese, colore sbagliato, perse, serie migliore e moltiplicatore massimo, tempo mediano dall'apertura del portale alla presa, per mano, e «costo del cambio colore» (mediana delle prese in cui la mano aveva l'altro colore all'apertura del portale meno quella delle altre).
+- Anteprima desktop: clic sinistro / destro = mano sinistra / destra, Q / E cambiano colore.
+- Verifica: Node (giocatori simulati: preciso, con errori, lento, campo ampio) e anteprima con serie completa da 60 s e salvataggio finto (`drillKey` `neuro_portals`); pagina e plancia senza errori in console.
+
 ## v1.3.30 — VR Lab: esercizio «Rimbalzo» (corrispettivo di Photon)
 - Nuovo esercizio neuro ricavato dal video di Photon fornito da Teodoro: pagina `vr-rimbalzo.html`, `drill_key` `neuro_bounce`, file `bounceDrill.js` (logica pura, testabile con Node), `bounceTrainer.js` (scena), `bouncePage.js` (pagina). Lampo resta invariato: è un test di reazione semplice, con il suo storico, non un clone di Photon.
 - Meccanica (dal video): contenitori ottagonali attorno all'atleta a 0,9 × portata (8 davanti entro ±80°, oppure 12 tutto attorno di cui un terzo oltre i 100°, alle spalle), distanziati di almeno 30°. Un fotone rimbalza sulle pareti di una stanza 6 × 6 m (la scia cambia colore a ogni rimbalzo: rosso, giallo, verde, azzurro, blu, viola) e finisce in un contenitore, che si accende di anelli arancioni pulsanti: va toccato con una mano. Il fotone successivo riparte dal contenitore appena toccato.

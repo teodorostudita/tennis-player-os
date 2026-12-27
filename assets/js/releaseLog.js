@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.32',
+    date: '2026-12-27',
+    title: 'VR Lab · nuovo esercizio «Portali»',
+    details: [
+      'Dai portali escono sfere colorate che volano verso di te: toccale con la mano del loro colore.',
+      'Il grilletto cambia il colore della mano: sinistra verde o rosso, destra viola o blu.',
+      'Ogni 5 prese di fila il moltiplicatore sale (fino a ×10); un errore lo riporta a ×1.',
+    ],
+  },
+  {
     version: '1.3.30',
     date: '2026-12-25',
     title: 'VR Lab · nuovo esercizio «Rimbalzo»',

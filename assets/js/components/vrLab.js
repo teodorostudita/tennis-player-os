@@ -19,6 +19,7 @@ import { FUSES, MINES_DRILL_KEY, MINE_FIELDS } from '../vr/neuro/minesDrill.js?v
 import { START_LEVELS as STOP_START_LEVELS, STOP_DRILL_KEY } from '../vr/neuro/stopDrill.js?v=1.3.25';
 import { DURATIONS as FIREFLY_DURATIONS, FIREFLY_DRILL_KEY, SPEEDS as FIREFLY_SPEEDS } from '../vr/neuro/fireflyDrill.js?v=1.3.26';
 import { DURATIONS as BOUNCE_DURATIONS, BOUNCE_DRILL_KEY, LAYOUTS as BOUNCE_LAYOUTS } from '../vr/neuro/bounceDrill.js?v=1.3.30';
+import { DURATIONS as PORTALS_DURATIONS, FIELDS as PORTALS_FIELDS, PORTALS_DRILL_KEY } from '../vr/neuro/portalsDrill.js?v=1.3.30';
 import { DURATIONS as INTERCEPT_DURATIONS, INTERCEPT_DRILL_KEY, START_LEVELS as INTERCEPT_START_LEVELS } from '../vr/neuro/interceptDrill.js?v=1.3.28';
 
 // Modulo 13 · VR Lab (v1.3.22): plancia degli esercizi, albo dei record per
@@ -73,6 +74,7 @@ const ICONS = {
   stop: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="17" cy="24" r="9" fill="currentColor"/><circle cx="34" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="3"/><path d="M29 24h10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
   firefly: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="16" cy="20" rx="9" ry="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22 29l10 12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="14" r="4" fill="currentColor"/><circle cx="30" cy="20" r="1.6" fill="currentColor"/><circle cx="26" cy="25" r="1.2" fill="currentColor"/></svg>',
   bounce: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 10l14 18 10-14 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/><path d="M36 30l6-4 6 4v7l-6 4-6-4z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" transform="translate(-6 0)"/><circle cx="6" cy="10" r="3.5" fill="currentColor"/></svg>',
+  portals: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="14" cy="18" rx="7" ry="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="14" cy="18" r="3" fill="currentColor"/><path d="M20 22c6 4 10 8 14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 4"/><circle cx="37" cy="38" r="6" fill="currentColor"/></svg>',
   intercept: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="30" cy="18" r="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="30" cy="18" r="2.5" fill="currentColor"/><path d="M8 40l14-14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M14 40h-6v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   height: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 44V12h10v32M33 44V6h10v38" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="14" r="3" fill="currentColor"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm-4 1h4v3a3 3 0 0 1-3 3H3V4Zm18 0h-4v3a3 3 0 0 0 3 3h1V4ZM10 14h4v3h3v3H7v-3h3v-3Z" fill="currentColor"/></svg>',
@@ -206,6 +208,22 @@ const DRILL_VIEWS = [
     value: s => num(s.summary?.score),
     format: v => `${Math.round(v)} pt`,
     variant: s => `${BOUNCE_DURATIONS[s.settings?.duration]?.label || '—'} · ${(BOUNCE_LAYOUTS[s.settings?.layout]?.label || '—').split(' (')[0].toLowerCase()}`,
+  },
+  {
+    id: 'portals',
+    key: PORTALS_DRILL_KEY,
+    name: 'Portali',
+    tag: 'Neuro · colore e mano',
+    accent: '#e23cff',
+    page: './vr-portali.html',
+    blurb: 'Dai portali escono sfere colorate che volano verso di te: toccale con la mano del loro colore. Il grilletto cambia il colore della mano (sinistra verde/rosso, destra viola/blu).',
+    setup: 'In piedi · 1,5 m libero attorno',
+    metricLabel: 'Punti',
+    better: 'high',
+    unit: 'pt',
+    value: s => num(s.summary?.score),
+    format: v => `${Math.round(v)} pt`,
+    variant: s => `${PORTALS_DURATIONS[s.settings?.duration]?.label || '—'} · ${(PORTALS_FIELDS[s.settings?.field]?.label || '—').split(' (')[0].toLowerCase()}`,
   },
   {
     id: 'intercept',
@@ -658,6 +676,19 @@ const TABLES = {
       <td class="num hide-mobile">${ms(s.summary?.medianRtBackMs)}</td>
       <td class="hide-mobile">${escapeHtml(BOUNCE_DURATIONS[s.settings?.duration]?.label || '—')} · ${escapeHtml((BOUNCE_LAYOUTS[s.settings?.layout]?.label || '—').split(' (')[0].toLowerCase())}</td>`,
     note: 'Punti: da 100 (tocco nell’istante in cui il fotone arriva) a 1, persi dopo 3 s. Tempi dall’arrivo del fotone nel contenitore al tocco, per zona: davanti entro 45°, ai lati fino a 105°, dietro oltre.',
+  },
+  portals: {
+    head: '<th>Data</th><th>Punti</th><th>Prese</th><th class="hide-mobile">Serie migliore</th><th class="hide-mobile">Colore sbagliato · perse</th><th class="hide-mobile">Tempo mediano</th><th class="hide-mobile">Costo cambio colore</th><th class="hide-mobile">Durata · portali</th>',
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num"><strong>${s.summary?.score ?? '—'}</strong>${recordCell(s)}${interruptedNote(s)}</td>
+      <td class="num">${s.summary?.caught ?? '—'}</td>
+      <td class="num hide-mobile">${s.summary?.maxStreak ?? '—'} (×${s.summary?.maxMultiplier ?? '—'})</td>
+      <td class="num hide-mobile">${s.summary?.wrong ?? '—'} · ${s.summary?.missed ?? '—'}</td>
+      <td class="num hide-mobile">${ms(s.summary?.medianRtMs)}</td>
+      <td class="num hide-mobile">${s.summary?.switchCostMs == null ? '—' : `${s.summary.switchCostMs >= 0 ? '+' : '−'}${Math.abs(s.summary.switchCostMs)} ms`}</td>
+      <td class="hide-mobile">${escapeHtml(PORTALS_DURATIONS[s.settings?.duration]?.label || '—')} · ${escapeHtml((PORTALS_FIELDS[s.settings?.field]?.label || '—').split(' (')[0].toLowerCase())}</td>`,
+    note: 'Punti: ogni presa vale quanto il moltiplicatore (+1 ogni 5 prese di fila, fino a ×10); colore sbagliato o sfera persa lo riportano a ×1. Tempo mediano: dall’apertura del portale alla presa. Costo cambio colore: quanto in più serve quando prima della presa bisognava cambiare colore col grilletto.',
   },
   intercept: {
     head: '<th>Data</th><th>Punti</th><th>Colpiti (sfuggiti)</th><th class="hide-mobile">Livello</th><th class="hide-mobile">Colpi a segno</th><th class="hide-mobile">Errore profondità</th><th class="hide-mobile">Colore sbagliato</th><th class="hide-mobile">Durata · partenza</th>',
