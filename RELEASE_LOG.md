@@ -1,5 +1,15 @@
 # Tennis Player OS — Release Log
 
+## v1.3.34 — VR Lab: esercizio «Raggi» (corrispettivo di Spokes)
+- Nuovo esercizio neuro ricavato dal video di Spokes fornito da Teodoro: pagina `vr-raggi.html`, `drill_key` `neuro_spokes`, file `spokesDrill.js` (logica pura, testabile con Node), `spokesTrainer.js` (scena), `spokesPage.js` (pagina). Nessuna migration. Con questo sono coperti tutti gli esercizi di Reflexion GO tranne Passing (escluso).
+- Meccanica (dal video): ogni mano ha una sfera di uno tra 5 colori. Dal fondo (7 m) arrivano tripodi che ruotano: sfera centrale e tre bracci da 19 cm. Il centro ha lo stesso colore di un solo braccio: va toccato quello, con la mano di quel colore. Gli altri due bracci hanno colori diversi e nel 65% dei casi uno è quello dell'altra mano. Toccare il centro non conta.
+- Ondate da 4–6 tripodi: a fine ondata cambiano entrambi i colori delle mani (mai uguali ai due precedenti), con 0,9 s di pausa, doppio suono e vibrazione.
+- Dieci vite: una in meno per braccio sbagliato, mano sbagliata o tripode perso. Ritmo crescente: intervallo 1,7 → 0,5 s, volo 2,3 → 0,9 s. Partenza Base / Medio (come dopo 35 s) / Avanzato (come dopo 70 s); campo ±40° oppure ±75°. La serie finisce a vite finite, o a 200 tripodi (limite del database).
+- Risultato: tripodi presi (nel video non si vede un punteggio finale). In più: precisione, tipo di errori, per mano, primo tripode dopo il cambio dei colori contro gli altri, con e senza esca, momento della presa rispetto all'arrivo.
+- La presa è a contatto, senza tasti, calcolata sul segmento percorso da mano e braccio nello stesso fotogramma. Se il visore viene tolto il tempo si ferma.
+- Anteprima desktop: clic sinistro / destro sul braccio = mano sinistra / destra.
+- Verifica: Node (20.000 tripodi generati senza incoerenze di colore; giocatori simulati veloce, medio, lento e con errori: serie da 50 a 155 s, nel video originale circa 2 minuti) e anteprima con serie complete e salvataggio finto; pagina e plancia senza errori in console. Non ancora provato sul visore.
+
 ## v1.3.33 — VR Lab: esercizio «Inseguimento» (corrispettivo di Pursue)
 - Nuovo esercizio neuro ricavato dal video di Pursue fornito da Teodoro: pagina `vr-inseguimento.html`, `drill_key` `neuro_pursue`, file `pursueDrill.js` (logica pura, testabile con Node), `pursueTrainer.js` (scena), `pursuePage.js` (pagina). Nessuna migration.
 - Meccanica (dal video): una sfera ferma aspetta all'altezza del petto; quando un controller ci resta dentro 0,4 s la serie parte e quella è la mano della serie. La sfera si sposta di continuo a portata di braccio (0,6–0,95 × portata, mai attraverso il corpo) con cambi di direzione improvvisi e velocità crescente. Verde = il centro del controller è dentro, rossa = fuori.

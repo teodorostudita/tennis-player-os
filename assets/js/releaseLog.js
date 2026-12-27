@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.34',
+    date: '2026-12-27',
+    title: 'VR Lab: nuovo esercizio «Raggi»',
+    details: [
+      'Tripodi colorati arrivano ruotando: tocca il braccio che ha lo stesso colore del centro, con la mano di quel colore.',
+      'A ogni ondata cambiano i colori delle mani e dei tripodi.',
+      'Dieci vite e ritmo crescente: il risultato è il numero di tripodi presi.',
+    ],
+  },
+  {
     version: '1.3.33',
     date: '2026-12-27',
     title: 'VR Lab: nuovo esercizio «Inseguimento»',

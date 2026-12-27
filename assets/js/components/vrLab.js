@@ -21,6 +21,7 @@ import { DURATIONS as FIREFLY_DURATIONS, FIREFLY_DRILL_KEY, SPEEDS as FIREFLY_SP
 import { DURATIONS as BOUNCE_DURATIONS, BOUNCE_DRILL_KEY, LAYOUTS as BOUNCE_LAYOUTS } from '../vr/neuro/bounceDrill.js?v=1.3.30';
 import { DURATIONS as PORTALS_DURATIONS, FIELDS as PORTALS_FIELDS, PORTALS_DRILL_KEY } from '../vr/neuro/portalsDrill.js?v=1.3.30';
 import { DURATIONS as PURSUE_DURATIONS, FIELDS as PURSUE_FIELDS, PURSUE_DRILL_KEY, SIZES as PURSUE_SIZES, SPEEDS as PURSUE_SPEEDS } from '../vr/neuro/pursueDrill.js?v=1.3.33';
+import { FIELDS as SPOKES_FIELDS, SPOKES_DRILL_KEY, START_LEVELS as SPOKES_START_LEVELS } from '../vr/neuro/spokesDrill.js?v=1.3.34';
 import { DURATIONS as INTERCEPT_DURATIONS, INTERCEPT_DRILL_KEY, START_LEVELS as INTERCEPT_START_LEVELS } from '../vr/neuro/interceptDrill.js?v=1.3.28';
 
 // Modulo 13 · VR Lab (v1.3.22): plancia degli esercizi, albo dei record per
@@ -77,6 +78,7 @@ const ICONS = {
   bounce: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 10l14 18 10-14 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/><path d="M36 30l6-4 6 4v7l-6 4-6-4z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" transform="translate(-6 0)"/><circle cx="6" cy="10" r="3.5" fill="currentColor"/></svg>',
   portals: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="14" cy="18" rx="7" ry="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="14" cy="18" r="3" fill="currentColor"/><path d="M20 22c6 4 10 8 14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 4"/><circle cx="37" cy="38" r="6" fill="currentColor"/></svg>',
   pursue: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 38c4-16 10-20 14-12s8 6 11-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 5"/><circle cx="34" cy="15" r="10" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="34" cy="15" r="4" fill="currentColor"/></svg>',
+  spokes: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 26V11M24 26l13 9M24 26l-13 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="26" r="5.5" fill="currentColor"/><circle cx="24" cy="10" r="5.5" fill="currentColor"/><circle cx="38" cy="36" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="10" cy="36" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
   intercept: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="30" cy="18" r="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="30" cy="18" r="2.5" fill="currentColor"/><path d="M8 40l14-14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M14 40h-6v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   height: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 44V12h10v32M33 44V6h10v38" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="14" r="3" fill="currentColor"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm-4 1h4v3a3 3 0 0 1-3 3H3V4Zm18 0h-4v3a3 3 0 0 0 3 3h1V4ZM10 14h4v3h3v3H7v-3h3v-3Z" fill="currentColor"/></svg>',
@@ -86,6 +88,11 @@ function pursueVariant(s) {
   const short = item => (item?.label || '—').split(' (')[0].toLowerCase();
   const { duration, speed, size, field } = s.settings || {};
   return `${PURSUE_DURATIONS[duration]?.label || '—'} · velocità ${short(PURSUE_SPEEDS[speed])} · sfera ${short(PURSUE_SIZES[size])} · ${short(PURSUE_FIELDS[field])}`;
+}
+
+function spokesVariant(s) {
+  const { start, field } = s.settings || {};
+  return `ritmo ${(SPOKES_START_LEVELS[start]?.label || '—').toLowerCase()} · ${(SPOKES_FIELDS[field]?.label || '—').split(' (')[0].toLowerCase()}`;
 }
 
 const DRILL_VIEWS = [
@@ -248,6 +255,22 @@ const DRILL_VIEWS = [
     value: s => num(s.summary?.onTargetPct),
     format: v => `${Math.round(v)}%`,
     variant: pursueVariant,
+  },
+  {
+    id: 'spokes',
+    key: SPOKES_DRILL_KEY,
+    name: 'Raggi',
+    tag: 'Neuro · colore e lato',
+    accent: '#ffc21a',
+    page: './vr-raggi.html',
+    blurb: 'Tripodi colorati arrivano ruotando: tocca il braccio che ha lo stesso colore del centro, con la mano di quel colore. I colori delle mani cambiano a ogni ondata. Dieci vite.',
+    setup: 'In piedi · 1,5 m libero attorno',
+    metricLabel: 'Tripodi presi',
+    better: 'high',
+    unit: 'presi',
+    value: s => num(s.summary?.caught),
+    format: v => `${Math.round(v)} presi`,
+    variant: spokesVariant,
   },
   {
     id: 'intercept',
@@ -726,6 +749,22 @@ const TABLES = {
       <td class="hide-mobile">${s.summary?.hand === 'left' ? 'sinistra' : s.summary?.hand === 'right' ? 'destra' : '—'}</td>
       <td class="hide-mobile">${escapeHtml(pursueVariant(s))}</td>`,
     note: 'Dentro la sfera: parte del tempo in cui il centro del controller era dentro la sfera. Distanza media: dal centro del controller al centro della sfera. Ritardo: di quanto la mano segue la traiettoria (negativo = in anticipo). Inizio → fine: primo e ultimo terzo della serie, mentre la velocità cresce.',
+  },
+  spokes: {
+    head: '<th>Data</th><th>Presi</th><th>Precisione</th><th class="hide-mobile">Durata</th><th class="hide-mobile">Braccio · mano · persi</th><th class="hide-mobile">Dopo il cambio · poi</th><th class="hide-mobile">Sinistra · destra</th><th class="hide-mobile">Impostazioni</th>',
+    row: s => {
+      const pct = value => (value == null ? '—' : `${Math.round(value)}%`);
+      return `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num"><strong>${s.summary?.caught ?? '—'}</strong>${recordCell(s)}${interruptedNote(s)}</td>
+      <td class="num">${pct(s.summary?.accuracyPct)}</td>
+      <td class="num hide-mobile">${s.summary?.durationS == null ? '—' : `${Math.round(s.summary.durationS)} s`}</td>
+      <td class="num hide-mobile">${s.summary?.wrongArm ?? '—'} · ${s.summary?.wrongHand ?? '—'} · ${s.summary?.missed ?? '—'}</td>
+      <td class="num hide-mobile">${pct(s.summary?.afterChangePct)} · ${pct(s.summary?.steadyPct)}</td>
+      <td class="num hide-mobile">${pct(s.summary?.leftPct)} · ${pct(s.summary?.rightPct)}</td>
+      <td class="hide-mobile">${escapeHtml(spokesVariant(s))}</td>`;
+    },
+    note: 'Presi: tripodi toccati sul braccio giusto con la mano giusta prima di finire le 10 vite. Braccio · mano · persi: come sono andate le vite. Dopo il cambio: precisione sul primo tripode dopo che le mani hanno cambiato colore, a confronto con gli altri.',
   },
   intercept: {
     head: '<th>Data</th><th>Punti</th><th>Colpiti (sfuggiti)</th><th class="hide-mobile">Livello</th><th class="hide-mobile">Colpi a segno</th><th class="hide-mobile">Errore profondità</th><th class="hide-mobile">Colore sbagliato</th><th class="hide-mobile">Durata · partenza</th>',
