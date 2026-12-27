@@ -20,6 +20,7 @@ import { START_LEVELS as STOP_START_LEVELS, STOP_DRILL_KEY } from '../vr/neuro/s
 import { DURATIONS as FIREFLY_DURATIONS, FIREFLY_DRILL_KEY, SPEEDS as FIREFLY_SPEEDS } from '../vr/neuro/fireflyDrill.js?v=1.3.26';
 import { DURATIONS as BOUNCE_DURATIONS, BOUNCE_DRILL_KEY, LAYOUTS as BOUNCE_LAYOUTS } from '../vr/neuro/bounceDrill.js?v=1.3.30';
 import { DURATIONS as PORTALS_DURATIONS, FIELDS as PORTALS_FIELDS, PORTALS_DRILL_KEY } from '../vr/neuro/portalsDrill.js?v=1.3.30';
+import { DURATIONS as PURSUE_DURATIONS, FIELDS as PURSUE_FIELDS, PURSUE_DRILL_KEY, SIZES as PURSUE_SIZES, SPEEDS as PURSUE_SPEEDS } from '../vr/neuro/pursueDrill.js?v=1.3.33';
 import { DURATIONS as INTERCEPT_DURATIONS, INTERCEPT_DRILL_KEY, START_LEVELS as INTERCEPT_START_LEVELS } from '../vr/neuro/interceptDrill.js?v=1.3.28';
 
 // Modulo 13 · VR Lab (v1.3.22): plancia degli esercizi, albo dei record per
@@ -75,10 +76,17 @@ const ICONS = {
   firefly: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="16" cy="20" rx="9" ry="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22 29l10 12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="14" r="4" fill="currentColor"/><circle cx="30" cy="20" r="1.6" fill="currentColor"/><circle cx="26" cy="25" r="1.2" fill="currentColor"/></svg>',
   bounce: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 10l14 18 10-14 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/><path d="M36 30l6-4 6 4v7l-6 4-6-4z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" transform="translate(-6 0)"/><circle cx="6" cy="10" r="3.5" fill="currentColor"/></svg>',
   portals: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="14" cy="18" rx="7" ry="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="14" cy="18" r="3" fill="currentColor"/><path d="M20 22c6 4 10 8 14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 4"/><circle cx="37" cy="38" r="6" fill="currentColor"/></svg>',
+  pursue: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 38c4-16 10-20 14-12s8 6 11-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 5"/><circle cx="34" cy="15" r="10" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="34" cy="15" r="4" fill="currentColor"/></svg>',
   intercept: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="30" cy="18" r="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="30" cy="18" r="2.5" fill="currentColor"/><path d="M8 40l14-14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M14 40h-6v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   height: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 44V12h10v32M33 44V6h10v38" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="14" r="3" fill="currentColor"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm-4 1h4v3a3 3 0 0 1-3 3H3V4Zm18 0h-4v3a3 3 0 0 0 3 3h1V4ZM10 14h4v3h3v3H7v-3h3v-3Z" fill="currentColor"/></svg>',
 };
+
+function pursueVariant(s) {
+  const short = item => (item?.label || '—').split(' (')[0].toLowerCase();
+  const { duration, speed, size, field } = s.settings || {};
+  return `${PURSUE_DURATIONS[duration]?.label || '—'} · velocità ${short(PURSUE_SPEEDS[speed])} · sfera ${short(PURSUE_SIZES[size])} · ${short(PURSUE_FIELDS[field])}`;
+}
 
 const DRILL_VIEWS = [
   {
@@ -224,6 +232,22 @@ const DRILL_VIEWS = [
     value: s => num(s.summary?.score),
     format: v => `${Math.round(v)} pt`,
     variant: s => `${PORTALS_DURATIONS[s.settings?.duration]?.label || '—'} · ${(PORTALS_FIELDS[s.settings?.field]?.label || '—').split(' (')[0].toLowerCase()}`,
+  },
+  {
+    id: 'pursue',
+    key: PURSUE_DRILL_KEY,
+    name: 'Inseguimento',
+    tag: 'Neuro · occhio-mano',
+    accent: '#2ee86a',
+    page: './vr-inseguimento.html',
+    blurb: 'Una sfera si sposta di continuo con cambi di direzione improvvisi: resta col controller esattamente dentro. Conta la percentuale di tempo in cui ci sei.',
+    setup: 'In piedi · 1,5 m libero attorno',
+    metricLabel: 'Dentro la sfera',
+    better: 'high',
+    unit: '%',
+    value: s => num(s.summary?.onTargetPct),
+    format: v => `${Math.round(v)}%`,
+    variant: pursueVariant,
   },
   {
     id: 'intercept',
@@ -689,6 +713,19 @@ const TABLES = {
       <td class="num hide-mobile">${s.summary?.switchCostMs == null ? '—' : `${s.summary.switchCostMs >= 0 ? '+' : '−'}${Math.abs(s.summary.switchCostMs)} ms`}</td>
       <td class="hide-mobile">${escapeHtml(PORTALS_DURATIONS[s.settings?.duration]?.label || '—')} · ${escapeHtml((PORTALS_FIELDS[s.settings?.field]?.label || '—').split(' (')[0].toLowerCase())}</td>`,
     note: 'Punti: ogni presa vale quanto il moltiplicatore (+1 ogni 5 prese di fila, fino a ×10); colore sbagliato o sfera persa lo riportano a ×1. Tempo mediano: dall’apertura del portale alla presa. Costo cambio colore: quanto in più serve quando prima della presa bisognava cambiare colore col grilletto.',
+  },
+  pursue: {
+    head: '<th>Data</th><th>Dentro la sfera</th><th>Distanza media</th><th class="hide-mobile">Ritardo</th><th class="hide-mobile">Inizio → fine</th><th class="hide-mobile">Sfera persa</th><th class="hide-mobile">Mano</th><th class="hide-mobile">Impostazioni</th>',
+    row: s => `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num"><strong>${s.summary?.onTargetPct == null ? '—' : `${String(s.summary.onTargetPct).replace('.', ',')}%`}</strong>${recordCell(s)}${interruptedNote(s)}</td>
+      <td class="num">${s.summary?.meanErrorCm == null ? '—' : `${String(s.summary.meanErrorCm).replace('.', ',')} cm`}</td>
+      <td class="num hide-mobile">${ms(s.summary?.lagMs)}</td>
+      <td class="num hide-mobile">${s.summary?.firstThirdPct == null ? '—' : `${Math.round(s.summary.firstThirdPct)}% → ${Math.round(s.summary.lastThirdPct)}%`}</td>
+      <td class="num hide-mobile">${s.summary?.losses ?? '—'}</td>
+      <td class="hide-mobile">${s.summary?.hand === 'left' ? 'sinistra' : s.summary?.hand === 'right' ? 'destra' : '—'}</td>
+      <td class="hide-mobile">${escapeHtml(pursueVariant(s))}</td>`,
+    note: 'Dentro la sfera: parte del tempo in cui il centro del controller era dentro la sfera. Distanza media: dal centro del controller al centro della sfera. Ritardo: di quanto la mano segue la traiettoria (negativo = in anticipo). Inizio → fine: primo e ultimo terzo della serie, mentre la velocità cresce.',
   },
   intercept: {
     head: '<th>Data</th><th>Punti</th><th>Colpiti (sfuggiti)</th><th class="hide-mobile">Livello</th><th class="hide-mobile">Colpi a segno</th><th class="hide-mobile">Errore profondità</th><th class="hide-mobile">Colore sbagliato</th><th class="hide-mobile">Durata · partenza</th>',

@@ -1,5 +1,15 @@
 # Tennis Player OS — Release Log
 
+## v1.3.33 — VR Lab: esercizio «Inseguimento» (corrispettivo di Pursue)
+- Nuovo esercizio neuro ricavato dal video di Pursue fornito da Teodoro: pagina `vr-inseguimento.html`, `drill_key` `neuro_pursue`, file `pursueDrill.js` (logica pura, testabile con Node), `pursueTrainer.js` (scena), `pursuePage.js` (pagina). Nessuna migration.
+- Meccanica (dal video): una sfera ferma aspetta all'altezza del petto; quando un controller ci resta dentro 0,4 s la serie parte e quella è la mano della serie. La sfera si sposta di continuo a portata di braccio (0,6–0,95 × portata, mai attraverso il corpo) con cambi di direzione improvvisi e velocità crescente. Verde = il centro del controller è dentro, rossa = fuori.
+- Risultato come nell'originale: % del tempo dentro la sfera. In più: distanza media dal centro, ritardo della mano (sfasamento che rende minima la distanza dalla traiettoria), primo e ultimo terzo della serie, % a sinistra / centro / destra, sfera persa (uscite di almeno 0,1 s), tempo per riprenderla, contatto più lungo, mano usata.
+- Impostazioni: durata 30 / 60 / 90 s; velocità media lenta 0,2 → 0,4, media 0,35 → 0,65, veloce 0,6 → 1,1 m/s; sfera da 26 / 20 / 14 cm; campo ±45° oppure ±90°. Record separati per ogni combinazione.
+- Traiettoria e punteggio a passo fisso (120 Hz) con la mano interpolata tra i fotogrammi. Se il visore viene tolto il tempo non scorre. Ogni «prova» salvata è un secondo di inseguimento.
+- Suono continuo posizionale (HRTF) dalla sfera: acuto dentro, grave fuori. Vibrazione quando si esce.
+- Anteprima desktop: il puntatore del mouse è la mano, alla profondità della sfera.
+- Verifica: Node (mani simulate con ritardo da 0 a 0,3 s a tutte le velocità: il ritardo misurato corrisponde) e anteprima con serie completa da 30 s e salvataggio finto (ritardo di 0,2 s → 53,6%; nel video originale il risultato è 51%); pagina e plancia senza errori in console. Non ancora provato sul visore.
+
 ## v1.3.32 — VR Lab: esercizio «Portali» (corrispettivo di Portals)
 - Nuovo esercizio neuro ricavato dal video di Portals fornito da Teodoro: pagina `vr-portali.html`, `drill_key` `neuro_portals`, file `portalsDrill.js` (logica pura, testabile con Node), `portalsTrainer.js` (scena), `portalsPage.js` (pagina). Nessuna migration.
 - Meccanica (dal video): ogni mano tiene una sfera colorata e il grilletto la fa passare all'altro colore (sinistra verde ↔ rosso, destra viola ↔ blu; un pallino sotto la sfera mostra il colore alternativo). Attorno all'atleta si aprono portali colorati (tra 2,2 e 3,2 m, campo ±50° oppure ±100°); dopo 0,85 → 0,45 s ne esce una sfera dello stesso colore che vola su una curva (di lato o in alto) fino a portata di braccio (0,8 × portata) e prosegue per 0,7 m prima di sparire. Va toccata con la mano che in quel momento ha il suo colore.

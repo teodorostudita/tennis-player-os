@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.33',
+    date: '2026-12-27',
+    title: 'VR Lab: nuovo esercizio «Inseguimento»',
+    details: [
+      'Una sfera si sposta di continuo con cambi di direzione improvvisi: tieni il controller esattamente dentro.',
+      'Verde quando ci sei, rossa quando sei fuori; il risultato è la percentuale di tempo dentro la sfera.',
+      'Nel riepilogo anche distanza media dal centro e ritardo della mano.',
+    ],
+  },
+  {
     version: '1.3.32',
     date: '2026-12-27',
     title: 'VR Lab · nuovo esercizio «Portali»',
