@@ -1,5 +1,16 @@
 # Tennis Player OS — Release Log
 
+## v1.3.37 — VR Lab: tre aree, punteggi per capacità, esercizio «Due occhi»
+- **Tre aree** nel modulo 13 (`AREAS` in `assets/js/vr/abilities.js`): Neuro (10 esercizi), Visual (Tracce, Colpo d'occhio, Due occhi), Court (Lettura del colpo, Palla in salita, Altezza). «Match» scartato: è già il modulo 5. Schede, albo, diario e storico mostrano l'area scelta (ricordata in localStorage). Il modulo resta uno, con gli stessi permessi (`vr`).
+- **Capacità** (`abilities.js`, funzioni pure): 10 capacità più «Equilibrio dei due occhi», che compare solo per chi lo allena e non entra nelle medie. Ogni capacità unisce misure di più esercizi (tempi, soglie, errori, non i punti di gioco), portate su 0–100 con riferimenti che dipendono dalle impostazioni. Serie interrotte escluse; peso dimezzato ogni 21 giorni; una misura con una sola serie pesa la metà. Tre livelli di affidabilità. Si calcola dalle serie già salvate: nessun dato nuovo nel database.
+- I riferimenti 0 e 100 sono stime nostre, da ritarare quando ci saranno più serie. Non sono norme per età.
+- **Grafici** (`assets/js/components/vrAbilities.js`): barre per capacità con tacca del valore precedente, andamento nel tempo con le singole misure, tabella delle fonti. Colori delle aree verificati per il daltonismo.
+- **Due occhi** (`vr-due-occhi.html`, `drill_key` `vision_duo`): esercizio dicottico per l'occhio pigro. Palle che cadono, alcune visibili solo all'occhio debole (contrasto pieno), altre solo all'altro (contrasto ridotto); cornice e racchetta visibili a entrambi. Ogni 8 palle dell'occhio debole il contrasto dell'altro sale (almeno 7 prese) o scende (al massimo 5). Risultato: contrasto retto dall'altro occhio.
+- Sicurezza di Due occhi: conferma dell'ok dello specialista a ogni apertura, occhio debole da scegliere, prova iniziale croce nel cerchio (se non riesce la serie non parte), avvisi su visione doppia. L'anteprima su schermo non salva serie.
+- La separazione tra gli occhi usa i livelli 1 (sinistro) e 2 (destro) di Three.js, accesi entrambi solo nell'anteprima.
+- Verifica: Node (calcolo delle capacità; atleti simulati per Due occhi: le serie da 3 minuti restano vicine al contrasto iniziale, quindi per il punteggio contano solo quelle con almeno 12 blocchi, da 5 minuti in su) ed emulatore WebXR IWER per i tre esercizi visivi (immagini diverse nei due occhi, levette, raggio, grip). Non ancora provato sul visore reale.
+- Nessuna migration.
+
 ## v1.3.36 — VR Lab: due esercizi per la vista, «Tracce» e «Colpo d'occhio»
 - Primi due esercizi visivi fuori dalla serie Reflexion GO, su abilità non ancora allenate nel modulo. Nuova cartella `assets/js/vr/vision/`. Nessuna migration.
 - **Tracce** (`vr-tracce.html`, `drill_key` `vision_tracks`): inseguimento visivo di più oggetti. Otto palle identiche in un volume di 4 × 2,2 × 1,8 m a 4,2 m; 2, 3 o 4 si illuminano per 2 s, poi tutte si muovono per 7 s a velocità costante rimbalzando su pareti e tra loro; da ferme si indicano col raggio e il grilletto. 8 o 15 giri. Risultato: velocità (m/s) a cui si seguono tutte circa una volta su due.

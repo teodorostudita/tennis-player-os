@@ -1,7 +1,7 @@
 // VR Lab · Colpo d'occhio — scena dell'esercizio (vedi glanceDrill.js e visionTrainer.js).
 import * as THREE from 'three';
-import { DISTANCE_M, GAPS, GLANCE_DRILL_KEY, createGlanceSeries, ringDiameterM } from './glanceDrill.js?v=1.3.36';
-import { MUTED } from './visionTrainer.js?v=1.3.36';
+import { DISTANCE_M, GAPS, GLANCE_DRILL_KEY, createGlanceSeries, ringDiameterM } from './glanceDrill.js?v=1.3.37';
+import { MUTED } from './visionTrainer.js?v=1.3.37';
 
 const DEG = Math.PI / 180;
 const BALL = 0xd9e64a;

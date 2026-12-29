@@ -9,8 +9,8 @@
 //
 // Risultato: la velocità (m/s) a cui l'atleta riesce a seguirle circa metà delle volte.
 
-import { between, r1, r3 } from '../neuro/targetEngine.js?v=1.3.36';
-import { createStaircase } from './staircase.js?v=1.3.36';
+import { between, r1, r3 } from '../neuro/targetEngine.js?v=1.3.37';
+import { createStaircase } from './staircase.js?v=1.3.37';
 
 export const TRACKS_DRILL_KEY = 'vision_tracks';
 export const TRACKS_DRILL_VERSION = 1;

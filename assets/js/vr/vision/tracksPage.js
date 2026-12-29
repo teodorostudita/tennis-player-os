@@ -1,7 +1,7 @@
 // VR Lab · Tracce — pagina vr-tracce.html (vedi visionPage.js).
-import { ROUNDS, TARGETS, normalizeTracksSettings } from './tracksDrill.js?v=1.3.36';
-import { TRACKS_GAME } from './tracksGame.js?v=1.3.36';
-import { pct, startVisionPage } from './visionPage.js?v=1.3.36';
+import { ROUNDS, TARGETS, normalizeTracksSettings } from './tracksDrill.js?v=1.3.37';
+import { TRACKS_GAME } from './tracksGame.js?v=1.3.37';
+import { pct, startVisionPage } from './visionPage.js?v=1.3.37';
 
 const mps = value => (value == null ? '—' : `${value.toFixed(2).replace('.', ',')} m/s`);
 

@@ -1,7 +1,7 @@
 // VR Lab · Colpo d'occhio — pagina vr-colpo-docchio.html (vedi visionPage.js).
-import { PATHS, SIZES, TRIALS, normalizeGlanceSettings } from './glanceDrill.js?v=1.3.36';
-import { GLANCE_GAME } from './glanceGame.js?v=1.3.36';
-import { pct, startVisionPage } from './visionPage.js?v=1.3.36';
+import { PATHS, SIZES, TRIALS, normalizeGlanceSettings } from './glanceDrill.js?v=1.3.37';
+import { GLANCE_GAME } from './glanceGame.js?v=1.3.37';
+import { pct, startVisionPage } from './visionPage.js?v=1.3.37';
 
 const dps = value => (value == null ? '—' : `${Math.round(value)}°/s`);
 

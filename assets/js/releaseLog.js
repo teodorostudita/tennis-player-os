@@ -1,5 +1,15 @@
 export const RELEASE_LOG = [
   {
+    version: '1.3.37',
+    date: '2026-12-29',
+    title: 'VR Lab: tre aree, punti per capacità e «Due occhi»',
+    details: [
+      'Il modulo 13 è diviso in Neuro, Visual e Court (lettura del colpo, palla in salita e trave).',
+      'Nuovo profilo delle capacità da 0 a 100, costruito dalle misure di più esercizi, con andamento nel tempo e fonti di ogni punteggio.',
+      'Nuovo esercizio «Due occhi» per l’occhio pigro: ogni occhio vede palle diverse. Da usare solo con l’ok dello specialista.',
+    ],
+  },
+  {
     version: '1.3.36',
     date: '2026-12-27',
     title: 'VR Lab: due esercizi per la vista',

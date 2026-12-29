@@ -1,7 +1,7 @@
 // VR Lab · Tracce — scena dell'esercizio (vedi tracksDrill.js e visionTrainer.js).
 import * as THREE from 'three';
-import { BALL_COUNT, BALL_RADIUS_M, BOX, TRACKS_DRILL_KEY, createTracksSeries } from './tracksDrill.js?v=1.3.36';
-import { MUTED } from './visionTrainer.js?v=1.3.36';
+import { BALL_COUNT, BALL_RADIUS_M, BOX, TRACKS_DRILL_KEY, createTracksSeries } from './tracksDrill.js?v=1.3.37';
+import { MUTED } from './visionTrainer.js?v=1.3.37';
 
 const COLORS = { base: 0xd9e64a, target: 0x35e6ff, picked: 0xffffff, right: 0x2ee86a, missed: 0xff9a1f, wrong: 0xff3048 };
 const HIT_RADIUS_M = BALL_RADIUS_M * 1.6; // si punta da 4 m: zona un po' più grande della palla
@@ -111,7 +111,7 @@ function createView(ctx) {
 
 export const TRACKS_GAME = {
   drillKey: TRACKS_DRILL_KEY,
-  usesRays: true,
+  pointingStates: ['answer'],
   createSeries: settings => createTracksSeries({ settings }),
   createView,
 };

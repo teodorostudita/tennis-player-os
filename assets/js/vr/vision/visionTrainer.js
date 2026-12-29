@@ -1,8 +1,13 @@
 // VR Lab · Vista — scena, controller, anteprima desktop e ciclo della serie, comuni
-// agli esercizi visivi (Tracce, Colpo d'occhio).
+// agli esercizi visivi (Tracce, Colpo d'occhio, Due occhi).
 //
 // Ogni esercizio passa un `game`:
-//   name, drillKey, foveation, resolutionScale, usesRays
+//   drillKey, foveation, resolutionScale
+//   pointingStates              stati in cui la vista riceve i raggi dei controller
+//   hidePointer                 non disegnare il raggio
+//   vrOnly                      le serie dell'anteprima desktop non si salvano
+//   panelRise                   altezza del pannello sopra gli occhi durante la serie (m)
+//   canStart(settings)          '' oppure il motivo per cui non si può iniziare
 //   createSeries(settings)      logica pura: start, update, interrupt, state, summary
 //   createView(ctx)             { sync(frame), onEvent(event), trigger(ray),
 //                                 direction(key), panel(state, vr) }
@@ -10,8 +15,8 @@
 // In VR il primo grilletto, guardando dritto davanti a sé, fissa la direzione
 // frontale e l'altezza degli occhi. Non serve toccare niente: si usa la vista.
 import * as THREE from 'three';
-import { createPanel } from '../hud.js?v=1.3.36';
-import { calibrateBody } from '../neuro/targetEngine.js?v=1.3.36';
+import { createPanel } from '../hud.js?v=1.3.37';
+import { calibrateBody } from '../neuro/targetEngine.js?v=1.3.37';
 
 const EYE_HEIGHT_DESKTOP = 1.7;
 const INTERRUPT_HOLD_S = 0.5;
@@ -87,6 +92,15 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
   const scene = new THREE.Scene();
   buildArena(scene);
   const camera = new THREE.PerspectiveCamera(60, host.clientWidth / host.clientHeight, 0.05, 60);
+  // I livelli 1 e 2 sono di un occhio solo (vedi duoGame.js): lo schermo li mostra
+  // entrambi, nel visore restano separati.
+  function showBothEyes(both) {
+    for (const layer of [1, 2]) {
+      if (both) camera.layers.enable(layer);
+      else camera.layers.disable(layer);
+    }
+  }
+  showBothEyes(true);
   const rig = new THREE.Group();
   rig.add(camera);
   scene.add(rig);
@@ -102,7 +116,8 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
   let lastHudKey = '';
 
   const now = () => performance.now() / 1000;
-  const inSeries = () => series.state !== 'idle' && series.state !== 'summary';
+  let immersive = false;
+  const inSeries = () => !['idle', 'summary', 'blocked'].includes(series.state);
 
   const view = game.createView({
     scene,
@@ -115,6 +130,7 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
 
   // --- Controller ---------------------------------------------------------------------
   const controllers = [];
+  let activeController = null; // l'ultimo che ha premuto il grilletto: è il primo raggio
   const tmpMatrix = new THREE.Matrix4();
   function rayOf(object) {
     const ray = new THREE.Ray();
@@ -131,6 +147,7 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
       data.squeezeSince = null;
     });
     controller.addEventListener('selectstart', () => {
+      activeController = controller;
       audio.unlock();
       if (inSeries()) {
         if (view.trigger?.(rayOf(controller))) haptic(controller, 0.4, 30);
@@ -206,6 +223,11 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
 
   function startSeries() {
     lastHudKey = '';
+    const obstacle = game.canStart?.(settings);
+    if (obstacle) {
+      message = obstacle;
+      return;
+    }
     if (renderer.xr.isPresenting && !calibrate()) return;
     message = '';
     saveStatus = '';
@@ -220,6 +242,10 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
   }
 
   function onCompleted(result) {
+    if (game.vrOnly && !immersive) {
+      saveStatus = 'Anteprima su schermo: serie non salvata';
+      return;
+    }
     saveStatus = 'Salvataggio in corso…';
     logEvent(`serie chiusa: ${result.session.trials.length} prove`);
     Promise.resolve(onSeriesComplete?.(result.session))
@@ -235,7 +261,7 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
   function updateHud() {
     const vr = renderer.xr.isPresenting;
     const active = inSeries();
-    if (active) panel.mesh.position.set(0, eyeY + 2.1, -5.6);
+    if (active) panel.mesh.position.set(0, eyeY + (game.panelRise ?? 2.1), -5.6);
     else panel.mesh.position.set(0, eyeY, -2.9);
     panel.mesh.lookAt(0, eyeY, 0);
     const lines = [...view.panel(series.state, vr)];
@@ -335,9 +361,10 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
       view.onEvent?.(event);
     }
     if (frame.completed) onCompleted(frame.completed);
-    const pointing = Boolean(game.usesRays) && frame.state === 'answer';
-    for (const { userData } of controllers) userData.pointer.visible = pointing;
-    const rays = !pointing ? [] : vr ? controllers.filter(c => c.userData.source).map(rayOf) : [mouseRay()];
+    const pointing = Boolean(game.pointingStates?.includes(frame.state));
+    for (const { userData } of controllers) userData.pointer.visible = pointing && !game.hidePointer;
+    const rays = !pointing ? [] : vr ? controllers.filter(c => c.userData.source)
+      .sort((a, b) => (b === activeController) - (a === activeController)).map(rayOf) : [mouseRay()];
     view.sync(frame, rays);
     updateHud();
     renderer.render(scene, camera);
@@ -398,6 +425,8 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
       logEvent('sessione terminata');
       clearInterval(diagnosticsTimer);
       interruptSeries();
+      immersive = false;
+      showBothEyes(true);
       emitDiagnostics();
       diagnostics.durationS = Math.round((now() - diagnostics.sessionStart) * 10) / 10;
       rig.position.set(0, 0, 0);
@@ -408,10 +437,14 @@ export function createVisionTrainer(game, { host, settings, onSeriesComplete, on
       onEnd?.({ summary: series.summary, diagnostics: structuredClone(diagnostics) });
     });
     reset();
+    immersive = true;
+    showBothEyes(false);
     try {
       await renderer.xr.setSession(session);
       logEvent('setSession completato');
     } catch (error) {
+      immersive = false;
+      showBothEyes(true);
       logEvent(`setSession fallito: ${error?.message || error}`);
       emitDiagnostics();
       throw error;

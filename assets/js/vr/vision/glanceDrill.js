@@ -10,8 +10,8 @@
 // l'apertura circa 7 volte su 10. La dimensione resta fissa nella serie, perché il
 // visore non ha la risoluzione per misurare l'acuità con anelli sempre più piccoli.
 
-import { between, median, r1, roundOrNull } from '../neuro/targetEngine.js?v=1.3.36';
-import { createStaircase } from './staircase.js?v=1.3.36';
+import { between, median, r1, roundOrNull } from '../neuro/targetEngine.js?v=1.3.37';
+import { createStaircase } from './staircase.js?v=1.3.37';
 
 export const GLANCE_DRILL_KEY = 'vision_glance';
 export const GLANCE_DRILL_VERSION = 1;

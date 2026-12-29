@@ -25,7 +25,13 @@ import { FIELDS as SPOKES_FIELDS, SPOKES_DRILL_KEY, START_LEVELS as SPOKES_START
 import { DURATIONS as INTERCEPT_DURATIONS, INTERCEPT_DRILL_KEY, START_LEVELS as INTERCEPT_START_LEVELS } from '../vr/neuro/interceptDrill.js?v=1.3.28';
 import { ROUNDS as TRACKS_ROUNDS, TARGETS as TRACKS_TARGETS, TRACKS_DRILL_KEY } from '../vr/vision/tracksDrill.js?v=1.3.36';
 import { GLANCE_DRILL_KEY, PATHS as GLANCE_PATHS, SIZES as GLANCE_SIZES, TRIALS as GLANCE_TRIALS } from '../vr/vision/glanceDrill.js?v=1.3.36';
+import { DUO_DRILL_KEY, DURATIONS as DUO_DURATIONS, SIZES as DUO_SIZES, SPEEDS as DUO_SPEEDS } from '../vr/vision/duoDrill.js?v=1.3.37';
+import { AREAS, buildProfile } from '../vr/abilities.js?v=1.3.37';
+import { ABILITY_NOTE, overallMarkup, profileMarkup, renderAbilityDetail } from './vrAbilities.js?v=1.3.37';
 
+// Dalla v1.3.37 il modulo è diviso in tre aree (Neuro, Visual, Court: vedi AREAS) e in
+// testa mostra le capacità, calcolate da più esercizi in ../vr/abilities.js.
+//
 // Modulo 13 · VR Lab (v1.3.22): plancia degli esercizi, albo dei record per
 // esercizio e variante, diario delle serie e storico dettagliato per esercizio.
 // I record si calcolano dalle serie del ciclo in corso (vedi loadVrSessions):
@@ -84,6 +90,7 @@ const ICONS = {
   intercept: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="30" cy="18" r="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="30" cy="18" r="2.5" fill="currentColor"/><path d="M8 40l14-14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M14 40h-6v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   tracks: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="13" cy="14" r="6" fill="currentColor"/><circle cx="35" cy="33" r="6" fill="currentColor"/><circle cx="36" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="36" r="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M18 19l11 9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 5"/></svg>',
   glance: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M38 18a12 12 0 1 0 0 12" fill="none" stroke="currentColor" stroke-width="6"/><path d="M3 18h7M3 30h7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  duo: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="17" cy="24" r="12" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="31" cy="24" r="12" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 4"/><circle cx="24" cy="24" r="4" fill="currentColor"/></svg>',
   height: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 44V12h10v32M33 44V6h10v38" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="14" r="3" fill="currentColor"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm-4 1h4v3a3 3 0 0 1-3 3H3V4Zm18 0h-4v3a3 3 0 0 0 3 3h1V4ZM10 14h4v3h3v3H7v-3h3v-3Z" fill="currentColor"/></svg>',
 };
@@ -108,6 +115,12 @@ function glanceVariant(s) {
   const { size, paths, trials } = s.settings || {};
   const short = item => (item?.label || '—').split(' (')[0].toLowerCase();
   return `anello ${short(GLANCE_SIZES[size])} · ${short(GLANCE_PATHS[paths])} · ${short(GLANCE_TRIALS[trials])}`;
+}
+
+function duoVariant(s) {
+  const { weakEye, size, speed, duration } = s.settings || {};
+  const eye = weakEye === 'left' ? 'sinistro' : weakEye === 'right' ? 'destro' : '—';
+  return `occhio debole ${eye} · palla ${(DUO_SIZES[size]?.label || '—').toLowerCase()} · ${(DUO_SPEEDS[speed]?.label || '—').toLowerCase()} · ${DUO_DURATIONS[duration]?.label || '—'}`;
 }
 
 function metersPerSecond(value) {
@@ -342,6 +355,22 @@ const DRILL_VIEWS = [
     value: s => num(s.summary?.thresholdDps),
     format: degreesPerSecond,
     variant: glanceVariant,
+  },
+  {
+    id: 'duo',
+    key: DUO_DRILL_KEY,
+    name: 'Due occhi',
+    tag: 'Vista · occhio pigro',
+    accent: '#8fb8ff',
+    page: './vr-due-occhi.html',
+    blurb: 'Ogni occhio vede palle diverse: per prenderle tutte devono lavorare insieme. L’altro occhio parte sbiadito e torna nitido man mano che quello debole tiene. Solo con l’ok dello specialista.',
+    setup: 'Da fermi · con gli occhiali prescritti',
+    metricLabel: 'Equilibrio',
+    better: 'high',
+    unit: '%',
+    value: s => num(s.summary?.balancePct),
+    format: v => `${Math.round(v)}%`,
+    variant: duoVariant,
   },
   {
     id: 'height',
@@ -860,6 +889,20 @@ const TABLES = {
     },
     note: 'Velocità letta: velocità angolare della palla a cui leggi ancora l’apertura circa 7 volte su 10. Verso sinistra · destra: risposte giuste secondo la direzione della palla. A caso si indovina una volta su quattro.',
   },
+  duo: {
+    head: '<th>Data</th><th>Equilibrio</th><th>Occhio debole</th><th>Altro occhio</th><th class="hide-mobile">Contrasto inizio → fine</th><th class="hide-mobile">Impostazioni</th>',
+    row: s => {
+      const pct = value => (value == null ? '—' : `${Math.round(value)}%`);
+      return `
+      <td class="num">${escapeHtml(formatDate(s.completed_at))}</td>
+      <td class="num"><strong>${pct(s.summary?.balancePct)}</strong>${recordCell(s)}${interruptedNote(s)}</td>
+      <td class="num">${pct(s.summary?.weakPct)}</td>
+      <td class="num">${pct(s.summary?.strongPct)}</td>
+      <td class="num hide-mobile">${pct(s.summary?.startContrastPct)} → ${pct(s.summary?.endContrastPct)}</td>
+      <td class="hide-mobile">${escapeHtml(duoVariant(s))}</td>`;
+    },
+    note: 'Equilibrio: contrasto che l’altro occhio può avere senza che quello debole smetta di lavorare (100% = alla pari). Occhio debole e altro occhio: palle prese da ciascuno. È un dato di allenamento da mostrare allo specialista, non una diagnosi.',
+  },
   height: {
     head: '<th>Data</th><th>Esercizio</th><th class="hide-mobile">Quota</th><th class="hide-mobile">Disturbi</th><th>Tempo medio</th><th>Precisione</th><th class="hide-mobile">Costo della paura</th><th class="hide-mobile">Oscillazione</th>',
     row: s => `
@@ -892,6 +935,27 @@ function detailMarkup(analysis, canDelete) {
     <p class="vrx-note">${escapeHtml(table.note)}</p>`;
 }
 
+const AREA_KEY = 'tennisPlayerOS.vr.area.v1';
+function readArea() {
+  try {
+    const saved = localStorage.getItem(AREA_KEY);
+    if (AREAS.some(a => a.id === saved)) return saved;
+  } catch (_) {}
+  return AREAS[0].id;
+}
+function storeArea(id) {
+  try { localStorage.setItem(AREA_KEY, id); } catch (_) {}
+}
+
+function areaTabsMarkup(profile, activeArea) {
+  return profile.areas.map(area => `
+    <button type="button" role="tab" class="vra-area" style="--area:${area.color}" data-vra-area="${area.id}" aria-selected="${area.id === activeArea}">
+      <span><b>${escapeHtml(area.name)}</b><small>${escapeHtml(area.subtitle)}</small></span>
+      <strong>${area.score == null ? '—' : Math.round(area.score)}</strong>
+      <em>${area.measured} capacità su ${area.total} · ${area.drills.length} esercizi</em>
+    </button>`).join('');
+}
+
 // --- Vista ---------------------------------------------------------------
 
 export function renderVrLab({ main, title, store }) {
@@ -907,7 +971,13 @@ export function renderVrLab({ main, title, store }) {
     url.hash = '#/vr';
     return url.toString();
   })();
-  let activeTab = DRILL_VIEWS[0].id;
+  const drillNames = Object.fromEntries(DRILL_VIEWS.map(view => [view.id, view.name]));
+  const viewsOf = areaId => AREAS.find(a => a.id === areaId).drills.map(id => DRILL_VIEWS.find(v => v.id === id));
+  let activeArea = readArea();
+  let activeTab = viewsOf(activeArea)[0].id;
+  let activeAbility = '';
+  let profile = buildProfile({});
+  let releaseDetail = () => {};
   title.textContent = moduleTitle('vr');
 
   main.innerHTML = `
@@ -917,7 +987,7 @@ export function renderVrLab({ main, title, store }) {
         <div class="vrx-hero-copy">
           <span class="vrx-eyebrow">Modulo 13 · Realtà virtuale · Meta Quest</span>
           <h3>VR Lab</h3>
-          <p>Percezione, anticipo, reazione e controllo sotto pressione${athleteName ? ` per <strong>${escapeHtml(athleteName)}</strong>` : ''}. Ogni serie entra nel diario e, se è la migliore della sua variante, nell’albo dei record.</p>
+          <p>Percezione, anticipo, reazione e controllo sotto pressione${athleteName ? ` per <strong>${escapeHtml(athleteName)}</strong>` : ''}. Tre aree, Neuro, Visual e Court, e un profilo delle capacità costruito da tutti gli esercizi.</p>
         </div>
         <div class="vrx-stats" id="vrx-stats">
           ${heroMarkup(DRILL_VIEWS.map(view => analyze(view, [])))}
@@ -926,12 +996,29 @@ export function renderVrLab({ main, title, store }) {
 
       <p class="vrx-pending" id="vr-lab-pending" hidden></p>
 
+      <section class="vrx-panel vra-profile">
+        <div class="vrx-section-head">
+          <h4>Capacità</h4>
+          <span>Punti da 0 a 100, oltre il singolo esercizio · tocca una riga per i dettagli</span>
+        </div>
+        <div class="vra-columns">
+          <div>
+            <div class="vra-overall" id="vra-overall">${overallMarkup(profile)}</div>
+            <div id="vra-bars"><div class="vrx-shimmer"></div></div>
+          </div>
+          <div class="vra-detail" id="vra-detail"></div>
+        </div>
+        <details class="vra-note"><summary>Come sono calcolati i punti</summary><p>${escapeHtml(ABILITY_NOTE)}</p></details>
+      </section>
+
+      <div class="vra-areas" id="vra-areas" role="tablist" aria-label="Aree del modulo">${areaTabsMarkup(profile, activeArea)}</div>
+
       <div class="vrx-section-head">
-        <h4>Esercizi</h4>
+        <h4 id="vra-area-title">Esercizi</h4>
         <span>Scegli una serie e avviala dal visore</span>
       </div>
       <section class="vrx-cards" id="vrx-cards">
-        ${DRILL_VIEWS.map(cardSkeleton).join('')}
+        ${viewsOf(activeArea).map(cardSkeleton).join('')}
       </section>
 
       <div class="vrx-columns">
@@ -945,7 +1032,7 @@ export function renderVrLab({ main, title, store }) {
         <section class="vrx-panel">
           <div class="vrx-section-head">
             <h4>Diario degli allenamenti</h4>
-            <span>Le ultime 20 serie</span>
+            <span>Le ultime 20 serie dell’area</span>
           </div>
           <div class="vrx-diary" id="vrx-diary"><div class="vrx-shimmer"></div></div>
         </section>
@@ -954,11 +1041,7 @@ export function renderVrLab({ main, title, store }) {
       <section class="vrx-panel">
         <div class="vrx-section-head">
           <h4>Storico per esercizio</h4>
-          <div class="vrx-tabs" role="tablist">
-            ${DRILL_VIEWS.map(view => `
-              <button type="button" role="tab" style="--accent:${view.accent}" data-vrx-tab="${view.id}"
-                aria-selected="${view.id === activeTab}">${escapeHtml(view.name)}</button>`).join('')}
-          </div>
+          <div class="vrx-tabs" role="tablist" id="vrx-tabs"></div>
         </div>
         <div id="vrx-detail"><div class="vrx-shimmer"></div></div>
       </section>
@@ -992,6 +1075,65 @@ export function renderVrLab({ main, title, store }) {
   const detailHost = main.querySelector('#vrx-detail');
   let analyses = [];
 
+  function renderArea() {
+    const area = AREAS.find(a => a.id === activeArea);
+    const own = viewsOf(activeArea).map(view => analyses.find(a => a.view.id === view.id) || analyze(view, []));
+    if (!area.drills.includes(activeTab)) {
+      // Apre lo storico sull'esercizio dell'area con la serie più recente.
+      const latest = own.filter(a => a.sessions.length)
+        .sort((a, b) => new Date(b.sessions[0].completed_at) - new Date(a.sessions[0].completed_at))[0];
+      activeTab = (latest || own[0]).view.id;
+    }
+    main.querySelector('#vra-areas').innerHTML = areaTabsMarkup(profile, activeArea);
+    main.querySelector('#vra-area-title').textContent = `Esercizi · ${area.name}`;
+    main.querySelector('#vrx-cards').innerHTML = own.map(a => drillCardMarkup(a.view, a, urls[a.view.id], canLaunch)).join('');
+    main.querySelector('#vrx-board').innerHTML = recordsBoardMarkup(own);
+    main.querySelector('#vrx-diary').innerHTML = diaryMarkup(own);
+    main.querySelector('#vrx-tabs').innerHTML = own.map(({ view }) => `
+      <button type="button" role="tab" style="--accent:${view.accent}" data-vrx-tab="${view.id}"
+        aria-selected="${view.id === activeTab}">${escapeHtml(view.name)}</button>`).join('');
+    renderDetail();
+  }
+
+  function renderProfile() {
+    main.querySelector('#vra-overall').innerHTML = overallMarkup(profile);
+    main.querySelector('#vra-bars').innerHTML = profileMarkup(profile, activeAbility, drillNames);
+    releaseDetail();
+    releaseDetail = renderAbilityDetail(main.querySelector('#vra-detail'), profile.abilities.find(a => a.id === activeAbility), drillNames);
+  }
+
+  // Area e capacità restano coerenti: scegliere una cambia anche l'altra.
+  function abilityFor(areaId) {
+    const list = profile.abilities.filter(a => a.area === areaId && !a.standalone);
+    return (list.find(a => a.score != null) || list[0]).id;
+  }
+  function selectArea(id) {
+    if (id === activeArea) return;
+    activeArea = id;
+    storeArea(id);
+    activeAbility = abilityFor(id);
+    renderProfile();
+    renderArea();
+    main.querySelector(`[data-vra-area="${id}"]`)?.focus({ preventScroll: true });
+  }
+  main.querySelector('#vra-areas').addEventListener('click', event => {
+    const button = event.target.closest('[data-vra-area]');
+    if (button) selectArea(button.dataset.vraArea);
+  });
+  main.querySelector('#vra-bars').addEventListener('click', event => {
+    const button = event.target.closest('[data-vra-ability]');
+    if (!button) return;
+    activeAbility = button.dataset.vraAbility;
+    const { area } = profile.abilities.find(a => a.id === activeAbility);
+    renderProfile();
+    if (area !== activeArea) {
+      activeArea = area;
+      storeArea(area);
+      renderArea();
+    }
+    main.querySelector(`[data-vra-ability="${activeAbility}"]`)?.focus({ preventScroll: true });
+  });
+
   function renderDetail() {
     const analysis = analyses.find(a => a.view.id === activeTab);
     main.querySelectorAll('[data-vrx-tab]').forEach(button => {
@@ -1017,11 +1159,11 @@ export function renderVrLab({ main, title, store }) {
     });
   }
 
-  main.querySelectorAll('[data-vrx-tab]').forEach(button => {
-    button.addEventListener('click', () => {
-      activeTab = button.dataset.vrxTab;
-      renderDetail();
-    });
+  main.querySelector('#vrx-tabs').addEventListener('click', event => {
+    const button = event.target.closest('[data-vrx-tab]');
+    if (!button) return;
+    activeTab = button.dataset.vrxTab;
+    renderDetail();
   });
 
   async function refresh() {
@@ -1038,25 +1180,20 @@ export function renderVrLab({ main, title, store }) {
       if (!root.isConnected) return;
       analyses = DRILL_VIEWS.map((view, i) => analyze(view, lists[i]));
       main.querySelector('#vrx-stats').innerHTML = heroMarkup(analyses);
-      main.querySelector('#vrx-cards').innerHTML = analyses
-        .map(a => drillCardMarkup(a.view, a, urls[a.view.id], canLaunch)).join('');
-      main.querySelector('#vrx-board').innerHTML = recordsBoardMarkup(analyses);
-      main.querySelector('#vrx-diary').innerHTML = diaryMarkup(analyses);
-      // Apre lo storico sull'esercizio dell'ultima serie.
-      if (!refresh.done) {
-        const latest = analyses
-          .filter(a => a.sessions.length)
-          .sort((a, b) => new Date(b.sessions[0].completed_at) - new Date(a.sessions[0].completed_at))[0];
-        if (latest) activeTab = latest.view.id;
-        refresh.done = true;
+      profile = buildProfile(Object.fromEntries(analyses.map(a => [a.view.id, a.sessions])));
+      if (!activeAbility) {
+        activeAbility = abilityFor(activeArea);
+        activeTab = '';
       }
-      renderDetail();
+      renderProfile();
+      renderArea();
     } catch (error) {
       const message = `<p class="vrx-error">${escapeHtml(error.message)}</p>`;
       main.querySelector('#vrx-board').innerHTML = message;
       main.querySelector('#vrx-diary').innerHTML = '';
       detailHost.innerHTML = '';
-      main.querySelector('#vrx-cards').innerHTML = DRILL_VIEWS
+      main.querySelector('#vra-bars').innerHTML = message;
+      main.querySelector('#vrx-cards').innerHTML = viewsOf(activeArea)
         .map(view => drillCardMarkup(view, analyze(view, []), urls[view.id], canLaunch)).join('');
     }
   }

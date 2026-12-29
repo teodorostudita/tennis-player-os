@@ -7,7 +7,7 @@ import { canReadModule, canWriteModule, loadCurrentAccess } from '../../cloud/ac
 import { getSelectedAthleteId, loadAccessibleAthletes } from '../../cloud/athlete.js?v=1.2.6';
 import { flushPendingVrSessions, saveVrDiagnostics, saveVrSession } from '../../cloud/vrTrainingCloud.js?v=1.3.18';
 import { moduleTitle } from '../../data/schema.js?v=1.2.6';
-import { createVisionTrainer, isImmersiveVrSupported } from './visionTrainer.js?v=1.3.36';
+import { createVisionTrainer, isImmersiveVrSupported } from './visionTrainer.js?v=1.3.37';
 
 const root = document.querySelector('#vr-root');
 
@@ -55,7 +55,7 @@ export function pct(value) {
 }
 
 // config: { id, name, game, normalize, fields: [{ name, label, options }], help, desktopHint,
-//           steps, vrHint, summaryHtml(summary) }
+//           steps, vrHint, extraChecks: [testo], summaryHtml(summary) }
 export function startVisionPage(config) {
   const SETTINGS_KEY = `tennisPlayerOS.vr.${config.id}Settings.v1`;
   const DIAGNOSTICS_KEY = `tennisPlayerOS.vr.${config.id}Diagnostics.v1`;
@@ -170,6 +170,7 @@ export function startVisionPage(config) {
           <form id="vr-vision-safety" class="vr-form vr-safety">
             <label class="vr-check"><input type="checkbox" required /> <span>Ho almeno 1 m libero attorno a me, dentro il confine Guardian</span></label>
             <label class="vr-check"><input type="checkbox" required /> Cinghie dei controller ai polsi</label>
+            ${(config.extraChecks || []).map(text => `<label class="vr-check"><input type="checkbox" required /> <span>${text}</span></label>`).join('')}
           </form>
           <div class="vr-actions">
             ${vrSupported
@@ -267,7 +268,7 @@ export function startVisionPage(config) {
       const missing = missingChecks();
       if (missing.length) {
         safetyHint.hidden = false;
-        safetyHint.textContent = `Prima di entrare spunta le voci di sicurezza qui sopra (ne mancano ${missing.length} su 2).`;
+        safetyHint.textContent = `Prima di entrare spunta le voci di sicurezza qui sopra (ne mancano ${missing.length} su ${safetyForm.querySelectorAll('input').length}).`;
         safetyForm.classList.add('vr-safety-missing');
         safetyForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;

@@ -17,7 +17,7 @@ export const modules = [
   { id: 'economics', number: 12, name: 'Economics', icon: '◉', subtitle: 'Costi · Budget · Sostenibilità', color: 'var(--economics)', description: 'Spese, budget stagionale, costo per torneo/match, sponsor e report.' },
   // hideWithoutAccess: in barra laterale e home compare solo a chi ha accesso
   // (owner/admin, o member a cui è stato concesso da Utenti & Accessi).
-  { id: 'vr', number: 13, name: 'VR Lab', icon: '◭', subtitle: 'Anticipazione · Lettura del colpo · Palla in salita · Meta Quest', color: 'var(--vr)', description: 'Allenamento percettivo in realtà virtuale (WebXR, Meta Quest): lettura del dritto di un avversario animato e predizione del punto di rimbalzo, con occlusione e storico dell’errore per tipo di colpo; anticipo sulla palla in salita con movimento in avanti e punteggio sul tempo di impatto.', hideWithoutAccess: true },
+  { id: 'vr', number: 13, name: 'VR Lab', icon: '◭', subtitle: 'Neuro · Visual · Court · Meta Quest', color: 'var(--vr)', description: 'Allenamento in realtà virtuale (WebXR, Meta Quest) in tre aree: Neuro (reazione, autocontrollo, flessibilità, occhio-mano), Visual (visione d’insieme, dettaglio in movimento, equilibrio dei due occhi) e Court (lettura del colpo, tempo d’impatto, lucidità sotto pressione), con un profilo delle capacità costruito da tutti gli esercizi.', hideWithoutAccess: true },
 ];
 
 // Titolo canonico di un modulo (es. "1. Calendar"): numero e nome vengono
